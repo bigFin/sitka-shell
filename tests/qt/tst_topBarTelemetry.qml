@@ -7,7 +7,7 @@ TestCase {
     name: "TopBarTelemetry"
     when: windowShown
     visible: true
-    width: 1000
+    width: 1440
     height: 100
 
     Component {
@@ -74,25 +74,38 @@ TestCase {
         Config.bar.telemetry.showCodexWeekly = true;
         const meter = label(first, "Codex —");
         verify(meter);
-        const dial = meter.children.find(child => child.usedPercent !== undefined);
+        const dial = meter.children.find(child => child.remainingPercent !== undefined);
         verify(dial);
-        compare(dial.usedPercent, -1);
+        compare(dial.remainingPercent, -1);
         compare(meter.Accessible.name, "Codex weekly usage unavailable");
         tryCompare(AgentUsage, "codexRefs", 1);
         AgentUsage.codexWeeklyQuota = ({usedPercent: 0, resetsAt: null});
-        verify(label(first, "Codex 0% used"));
-        compare(dial.usedPercent, 0);
+        verify(label(first, "Codex 100% left"));
+        compare(dial.remainingPercent, 100);
         AgentUsage.codexWeeklyQuota = ({usedPercent: 43.25, resetsAt: null});
-        verify(label(first, "Codex 43.25% used"));
-        compare(dial.usedPercent, 43.25);
-        compare(meter.Accessible.name, "Codex weekly: 43.25% used");
+        verify(label(first, "Codex 56.75% left"));
+        compare(dial.remainingPercent, 56.75);
+        compare(meter.Accessible.name, "Codex weekly: 56.75% left");
         AgentUsage.codexWeeklyQuota = ({usedPercent: 89.9});
         compare(dial.sweepInk, dial.ink);
         AgentUsage.codexWeeklyQuota = ({usedPercent: 90});
         compare(dial.sweepInk, Qt.color(Colours.palette.m3error));
+        AgentUsage.codexWeeklyQuota = ({usedPercent: 100});
+        verify(label(first, "Codex 0% left"));
+        const hasWarningMark = () => {
+            const img = grabImage(first), pos = dial.mapToItem(first, 0, 0);
+            for (let y = 10; y < 18; ++y) for (let x = 0; x < 7; ++x) {
+                const c = img.pixel(Math.round(pos.x) + x, Math.round(pos.y) + y);
+                if (c.r - c.g > 0.13) return true;
+            }
+            return false;
+        };
+        tryVerify(hasWarningMark, 1000, "an exhausted dial still has warning ink");
         AgentUsage.codexError = "request failed";
         verify(label(first, "Codex —"));
-        compare(dial.usedPercent, -1);
+        compare(dial.remainingPercent, -1);
+        compare(dial.sweepInk, dial.ink);
+        tryVerify(() => !hasWarningMark());
         Config.bar.telemetry.showCodexWeekly = false;
         tryCompare(AgentUsage, "codexRefs", 0);
         verify(!label(first, "Codex —"));
@@ -110,12 +123,20 @@ TestCase {
         const strip = first.children.find(child => child.count === 3);
         const reset = new Date(2030, 0, 2, 9, 15);
         AgentUsage.codexWeeklyQuota = ({usedPercent: 100, resetsAt: reset.getTime()});
-        const compact = "Codex 100% used";
-        const detail = compact + " · resets " + Qt.formatDateTime(reset, "ddd HH:mm");
+        const compact = "Codex 0% left";
+        const detail = compact + " · resets on " + reset.toLocaleDateString(Qt.locale(), Locale.ShortFormat);
         Config.bar.telemetry.showCodexWeekly = true;
-        first.width = 1250;
+        first.width = 1440;
         tryVerify(() => !!label(first, detail));
-        let sawCompact = false, sawBatteryOnly = false;
+        const meter = label(first, detail);
+        const caption = meter.children.find(c => c.visible && c.font && c.text === detail);
+        verify(caption, "the reported local reset date is in the visible Text, not just its accessible name");
+        const name = meter.Accessible.name;
+        verify(name.includes(reset.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)));
+        AgentUsage.claudeQuota = ({usedPercent: 10, resetText:"Resets Fri 9am"});
+        Config.bar.telemetry.showClaudeWeekly = true;
+        tryVerify(() => !!label(first, "Claude 90% left · Resets Fri 9am"));
+        let bothCompact = false, sawCompact = false, sawBatteryOnly = false;
         for (let w = 1000; w >= 450; w -= 20) {
             first.width = w;
             first.children.find(child => child.forceLayout && child.spacing === 12).forceLayout();
@@ -128,7 +149,12 @@ TestCase {
                 const batteryEnd = bat.mapToItem(first, bat.width, 0).x;
                 const quotaStart = weekly.mapToItem(first, 0, 0).x;
                 verify(batteryEnd < quotaStart, `width ${w}: battery ends ${batteryEnd}, quota starts ${quotaStart}`);
-                if (weekly.text === compact) sawCompact = true;
+                if (weekly.text === compact) {
+                    compare(caption.text, compact);
+                    compare(weekly.Accessible.name, name);
+                    sawCompact = true;
+                }
+                if (weekly.text === compact && label(first, "Claude 90% left")) bothCompact = true;
             } else if (bat) {
                 sawBatteryOnly = true;
                 counts(1, 1);
@@ -136,13 +162,68 @@ TestCase {
             }
         }
         verify(sawCompact && sawBatteryOnly, "drop reset, then weekly, before existing telemetry");
+        verify(bothCompact, "both providers fit before either reset caption");
         first.width = 1250;
         tryCompare(AgentUsage, "codexRefs", 1);
         first.visible = false;
         tryCompare(AgentUsage, "codexRefs", 0);
+        tryCompare(AgentUsage, "claudeRefs", 0);
         Config.bar.telemetry.showCpu = Config.bar.telemetry.showMemory = Config.bar.telemetry.showBattery = false;
         Config.bar.telemetry.showCodexWeekly = false;
+        Config.bar.telemetry.showClaudeWeekly = false;
         AgentUsage.codexWeeklyQuota = null;
+    }
+    function test_claudeWeekly() {
+        const first = createTemporaryObject(bar, testCase);
+        compare(Config.bar.telemetry.showClaudeWeekly, false);
+        Config.bar.telemetry.showClaudeWeekly = true;
+        const second = createTemporaryObject(bar, testCase);
+        tryCompare(AgentUsage, "claudeRefs", 2);
+        compare(AgentUsage.codexRefs, 0);
+        AgentUsage.claudeQuota = ({usedPercent: 100});
+        verify(label(first, "Claude 0% left"));
+        AgentUsage.claudeError = "stale read";
+        verify(label(first, "Claude —"));
+        AgentUsage.claudeError = "";
+        AgentUsage.claudeQuota = null;
+        verify(label(second, "Claude —"));
+        first.width = 230;
+        tryCompare(AgentUsage, "claudeRefs", 1);
+        Config.services.agentUsage.showClaude = false;
+        tryCompare(AgentUsage, "claudeRefs", 0);
+        verify(!label(second, "Claude —"));
+        Config.bar.telemetry.showClaudeWeekly = false;
+        Config.services.agentUsage.showClaude = true;
+    }
+    function test_papertoy() {
+        const first = createTemporaryObject(bar, testCase);
+        const second = createTemporaryObject(bar, testCase, {y:40});
+        const keyOf = item => findChild(item, "papertoyKey");
+        verify(!keyOf(first));
+        const original = Config.bar.entries.slice();
+        Config.bar.entries = [{id:"papertoy", enabled:true}];
+        const key = keyOf(first);
+        verify(key && key.visible);
+        compare(key.Accessible.name, "Papertoy wallpaper");
+        verify(key.Accessible.checkable && !key.Accessible.checked);
+        const sample = key.mapToItem(first, 4, 8);
+        const fill = () => grabImage(first).pixel(sample.x, sample.y).toString();
+        tryVerify(() => fill() === "#808080");
+        mouseClick(key);
+        verify(Papertoy.enabled && keyOf(second).selected && key.Accessible.checked);
+        tryVerify(() => fill() === "#008000");
+        key.Accessible.pressAction();
+        verify(!Papertoy.enabled);
+        key.forceActiveFocus();
+        keyClick(Qt.Key_Space);
+        verify(Papertoy.enabled);
+        keyClick(Qt.Key_Return);
+        verify(!Papertoy.enabled);
+        first.width = 230;
+        tryVerify(() => !keyOf(first)?.visible);
+        tryCompare(first.children.find(child => child.count === 3), "width", 90);
+        Config.bar.entries = original;
+        tryVerify(() => !keyOf(second)?.visible);
     }
     function test_battery() {
         const first = createTemporaryObject(bar, testCase);
@@ -152,7 +233,7 @@ TestCase {
         Config.bar.telemetry.showBattery = true;
         const reading = findChild(first, "batteryReading");
         verify(reading);
-        const gauge = reading.children.find(child => child.charging !== undefined);
+        const gauge = reading.children.find(child => child.level !== undefined);
         verify(gauge);
         const dev = UPower.displayDevice;
         verify(!reading.visible);
@@ -167,16 +248,19 @@ TestCase {
         dev.state = UPowerDeviceState.Charging;
         verify(label(first, "— charge")); // Optional Percentage also defaults to 0 in Quickshell.
         compare(gauge.level, -1);
-        compare(gauge.charging, true);
+        UPower.onBattery = false;
+        compare(gauge.pluggedIn, true);
         dev.percentage = 0.73;
         dev.changeRate = 11.7;
         dev.state = UPowerDeviceState.Charging;
         verify(label(first, "73% +11.7W"));
+        verify(reading.Accessible.name.includes("AC power") && reading.Accessible.name.includes("charge"));
+        UPower.onBattery = true;
         dev.state = UPowerDeviceState.Discharging;
         verify(label(first, "73% −11.7W"));
         compare(gauge.level, 0.73);
-        compare(gauge.charging, false);
-        compare(reading.Accessible.name, "Battery: 73% drain, 73% −11.7W");
+        compare(gauge.pluggedIn, false);
+        verify(reading.Accessible.name.includes("73% drain") && !reading.Accessible.name.includes("AC power"));
         dev.percentage = 0.201;
         compare(gauge.fillInk, gauge.ink);
         dev.percentage = 0.20;
@@ -194,6 +278,20 @@ TestCase {
         dev.percentage = 1;
         dev.state = UPowerDeviceState.FullyCharged;
         verify(label(first, "100% full"));
+        UPower.onBattery = false;
+        compare(gauge.pluggedIn, true);
+        verify(reading.Accessible.name.includes("AC power"));
+        // Both prongs are neutral; remove AC without changing the level or state.
+        const prongs = () => {
+            const img = grabImage(first), pos = gauge.mapToItem(first, 0, 0);
+            return [30, 34].map(x => img.pixel(Math.round(pos.x) + x, Math.round(pos.y) + 4).r);
+        };
+        tryVerify(() => prongs().every(r => r > 0.4));
+        dev.state = UPowerDeviceState.PendingCharge;
+        verify(label(first, "100% hold") && gauge.pluggedIn);
+        UPower.onBattery = true;
+        tryVerify(() => prongs().every(r => r < 0.1));
+        dev.state = UPowerDeviceState.FullyCharged;
         const other = createTemporaryObject(bar, testCase);
         verify(label(other, "100% full"));
         compare(Probe.deviceStarts, 1);
@@ -201,7 +299,7 @@ TestCase {
         first.width = 238;
         tryVerify(() => !findChild(first, "batteryReading"));
         verify(label(first, "12:00"));
-        compare(first.children.find(child => child.count === 3).width, 90);
+        tryCompare(first.children.find(child => child.count === 3), "width", 90);
         first.width = 900;
         verify(label(first, "100% full"));
         other.visible = false;
@@ -213,7 +311,7 @@ TestCase {
         first.width = 410;
         counts(1, 0);
         verify(label(first, "CPU —"));
-        compare(first.children.find(child => child.count === 3).width, 90);
+        tryCompare(first.children.find(child => child.count === 3), "width", 90);
         dev.isPresent = true;
         counts(1, 0);
         tryVerify(() => !findChild(first, "batteryReading"));

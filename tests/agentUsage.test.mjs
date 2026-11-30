@@ -75,7 +75,7 @@ createInterface({ input: process.stdin }).on('line', line => {
     setTimeout(() => console.log(JSON.stringify(response)), 60);
 });`, { mode: 0o700 });
             // Record an attempted Claude command without resolving any real CLI.
-            writeFileSync(join(dir, 'bin/timeout'), `#!${process.execPath}\nrequire('node:fs').appendFileSync(process.env.TRACE, 'claude\\n');`, { mode: 0o700 });
+            writeFileSync(join(dir, 'bin/timeout'), `#!${process.execPath}\nrequire('node:fs').appendFileSync(process.env.TRACE, 'claude\\n');\nconsole.log('Current week (all models)\\n33% left\\nResets Fri 9am');`, { mode: 0o700 });
             const fixture = shared ? 'agentUsageDemand' : stalled ? 'agentUsageStall' : lateInitialize ? 'agentUsageHandshakeTimeout' : null;
             writeFileSync(join(dir, 'shell.qml'), fixture ? readFileSync(new URL(`qt/${fixture}.qml`, import.meta.url)) : `import QtQuick
 import Quickshell
@@ -135,15 +135,16 @@ ShellRoot {
             assert.equal(new Set(pids).size, pids.length);
             if (stalled) {
                 assert.doesNotMatch(log, /STALE_QUOTA/);
-                assert.match(log, /PENDING Codex 1% used \/ 1 \/ Codex weekly: 1% used/);
+                assert.match(log, /PENDING Codex 99% left \/ 99 \/ Codex weekly: 99% left/);
                 assert.match(log, /EXPIRED Codex — \/ -1 \/ Codex weekly usage unavailable/);
                 assert.match(log, /RETRY -1/);
-                assert.match(log, /RECOVERED Codex 3% used \/ 3 \/ Codex weekly: 3% used/);
+                assert.match(log, /RECOVERED Codex 97% left \/ 97 \/ Codex weekly: 97% left/);
             }
             assert.deepEqual(readFileSync(trace, 'utf8').trim().split('\n').filter(Boolean), unavailable ? [] : [
                 ...(rejectFirst || lateInitialize ? ['initialize'] : []), 'initialize', 'initialized',
                 'account/rateLimits/read', ...(shared ? ['claude'] : []), ...(lateInitialize ? [] : ['account/rateLimits/read']),
                 ...(failed || stalled ? ['account/rateLimits/read'] : []),
+                ...(shared ? ['claude'] : []),
             ]);
         } finally { rmSync(dir, { recursive: true, force: true }); }
     });

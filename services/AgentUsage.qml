@@ -36,12 +36,22 @@ Singleton {
     property int codexPendingId: 0 // Only one request (handshake or quota read) is outstanding.
     property int activeViewCount: 0
     property int codexViewCount: 0
+    property int claudeViewCount: 0
     readonly property bool codexWanted: Config.services.agentUsage.showCodex && (activeViewCount > 0 || codexViewCount > 0)
-    readonly property bool claudeWanted: Config.services.agentUsage.showClaude && activeViewCount > 0
+    readonly property bool claudeWanted: Config.services.agentUsage.showClaude && (activeViewCount > 0 || claudeViewCount > 0)
     readonly property bool pollingActive: codexWanted || claudeWanted
 
-    onCodexWantedChanged: if (codexWanted) refreshCodex()
-    onClaudeWantedChanged: if (claudeWanted) refreshClaude()
+    // After idle, do not present an old balance as current during acquisition.
+    onCodexWantedChanged: if (codexWanted) {
+        codexQuotas = [];
+        rebuildProviders();
+        refreshCodex();
+    }
+    onClaudeWantedChanged: if (claudeWanted) {
+        claudeQuota = null;
+        rebuildProviders();
+        refreshClaude();
+    }
 
     function refresh(): void {
         if (codexWanted)
@@ -58,9 +68,11 @@ Singleton {
         activeViewCount = Math.max(0, activeViewCount - 1);
     }
 
-    // Top bars share the dashboard's Codex session, but never request Claude.
+    // Each visible instrument leases only its own provider.
     function addCodexView(): void { codexViewCount++; }
     function removeCodexView(): void { codexViewCount = Math.max(0, codexViewCount - 1); }
+    function addClaudeView(): void { claudeViewCount++; }
+    function removeClaudeView(): void { claudeViewCount = Math.max(0, claudeViewCount - 1); }
 
     function refreshCodex(): void {
         if (!Config.services.agentUsage.showCodex) {
@@ -88,7 +100,7 @@ Singleton {
         if (claudeProcess.running)
             return;
         claudeLoading = true;
-        claudeError = "";
+        // A retry is not a successful read. Keep a cached failed value unavailable.
         claudeProcess.running = true;
     }
 

@@ -3,7 +3,7 @@ import QtQuick
 // Side elevation: the single case line steps out to form the terminal.
 Canvas {
     required property real level // 0..1, or -1 for an unreported level
-    required property bool charging
+    required property bool pluggedIn
     required property color ink
     required property color fillInk
     implicitWidth: 36
@@ -12,7 +12,7 @@ Canvas {
     Accessible.ignored: true
 
     onLevelChanged: requestPaint()
-    onChargingChanged: requestPaint()
+    onPluggedInChanged: requestPaint()
     onInkChanged: requestPaint()
     onFillInkChanged: requestPaint()
     onPaint: {
@@ -35,12 +35,14 @@ Canvas {
         c.stroke();
 
         c.strokeStyle = ink;
-        if (charging) {
+        if (pluggedIn) {
             c.beginPath();
-            c.moveTo(30, 7.5);
-            c.lineTo(35, 7.5);
-            c.moveTo(32.5, 5);
-            c.lineTo(32.5, 10);
+            c.moveTo(30.5, 2.5); c.lineTo(30.5, 6);
+            c.moveTo(34.5, 2.5); c.lineTo(34.5, 6);
+            c.moveTo(29.5, 6); c.lineTo(35.5, 6);
+            c.lineTo(35, 9); c.lineTo(33.5, 10.5);
+            c.lineTo(31.5, 10.5); c.lineTo(30, 9); c.closePath();
+            c.moveTo(32.5, 10.5); c.lineTo(32.5, 13);
             c.stroke();
         }
         if (level < 0) {

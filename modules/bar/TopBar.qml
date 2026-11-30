@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Controls.impl as ControlsImpl
+import QtQuick.Controls as Controls
 
 StyledRect {
     id: root
@@ -68,10 +69,36 @@ StyledRect {
         }
     }
 
-    ListView {
-        id: strip
+    Loader {
+        id: toy
         anchors.left: apps.right
         anchors.leftMargin: 4
+        height: parent.height
+        width: active ? 38 : 0
+        // Yield the optional key before clipping the workspace rail or clock.
+        active: Config.bar.entries.some(entry => entry.id === "papertoy" && entry.enabled)
+            && root.width >= x + 38 + 4 + strip.count * 30 + 8 + clock.width + rightGroup.anchors.rightMargin
+        sourceComponent: Keycap {
+            objectName: "papertoyKey"
+            label: qsTr("Toy")
+            description: qsTr("Papertoy wallpaper")
+            selected: Papertoy.enabled
+            Accessible.checkable: true
+            Accessible.checked: selected
+            activeFocusOnTab: true
+            Keys.onSpacePressed: event => { if (!event.isAutoRepeat) triggered(); }
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) triggered(); }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) triggered(); }
+            onTriggered: Papertoy.enabled = !Papertoy.enabled
+            Controls.ToolTip.visible: containsMouse
+            Controls.ToolTip.text: description
+        }
+    }
+
+    ListView {
+        id: strip
+        anchors.left: toy.right
+        anchors.leftMargin: toy.active ? 4 : 0
         anchors.top: parent.top
         height: parent.height
         width: Math.max(0, Math.min(count * 30, rightGroup.x - x - 8))
@@ -142,49 +169,32 @@ StyledRect {
                 readonly property var reading: present ? DashboardData.battery(dev, UPowerDeviceState) : null
                 artwork: battery.artwork
                 text: !reading ? "" : reading.rate && artwork + 4 + Math.ceil(metrics.advanceWidth(reading.rate)) <= battery.room ? reading.rate : reading.label
-                Accessible.name: reading ? qsTr("Battery: %1").arg(reading.label) + (reading.rate ? ", " + reading.rate : "") : ""
+                Accessible.name: reading ? qsTr("Battery: %1").arg(reading.label) + (reading.rate ? ", " + reading.rate : "")
+                    + (UPower.onBattery ? qsTr(", on battery") : qsTr(", AC power")) : ""
                 BatteryGauge {
                     anchors.verticalCenter: parent.verticalCenter
                     width: cell.artwork
                     level: cell.reading?.level ?? -1
-                    charging: cell.reading?.charging ?? false
+                    pluggedIn: !UPower.onBattery
                     ink: Colours.palette.m3onSurface
-                    fillInk: cell.dev?.state === UPowerDeviceState.Discharging && level > 0 && level <= 0.20 ? Colours.palette.m3error : ink
+                    fillInk: !pluggedIn && cell.dev?.state === UPowerDeviceState.Discharging && level > 0 && level <= 0.20 ? Colours.palette.m3error : ink
                 }
             }
         }
-        Loader {
-            id: weekly
-            // Budget the full CPU/RAM labels and the battery's chosen reading
-            // first. Neither acquisition nor layout depends on the quota sample.
-            readonly property real room: rightGroup.room - Math.ceil(rightGroup.requestedWidth) - rightGroup.spacing
-                - (battery.visible ? battery.width + rightGroup.spacing : 0)
-            readonly property int artwork: 27
-            readonly property string usedFormat: qsTr("Codex %1% used")
-            readonly property string unavailable: qsTr("Codex —")
-            active: Config.bar.telemetry.showCodexWeekly && rightGroup.canShow
-                && room >= artwork + 4 + Math.ceil(Math.max(metrics.advanceWidth(usedFormat.arg(100)), metrics.advanceWidth(unavailable)))
-            visible: active
-            sourceComponent: Instrument {
-                id: counter
-                artwork: weekly.artwork
-                readonly property var quota: AgentUsage.codexError ? null : AgentUsage.codexWeeklyQuota
-                readonly property string reset: quota?.resetsAt > 0 ? Qt.formatDateTime(new Date(quota.resetsAt), "ddd HH:mm") : ""
-                readonly property string compact: quota ? weekly.usedFormat.arg(String(quota.usedPercent)) : weekly.unavailable
-                readonly property string detail: reset ? qsTr("%1 · resets %2").arg(compact).arg(reset) : compact
-                readonly property real textRoom: weekly.room - artwork - 4
-                text: !quota || metrics.advanceWidth(detail) <= textRoom ? detail : metrics.advanceWidth(compact) <= textRoom ? compact : weekly.usedFormat.arg(Math.round(quota.usedPercent))
-                Accessible.name: quota ? qsTr("Codex weekly: %1% used").arg(String(quota.usedPercent)) + (reset ? qsTr(", resets %1").arg(reset) : "") : qsTr("Codex weekly usage unavailable")
-                WeeklyDial {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: counter.artwork
-                    usedPercent: counter.quota?.usedPercent ?? -1
-                    ink: Colours.palette.m3onSurface
-                    sweepInk: usedPercent >= 90 ? Colours.palette.m3error : ink
-                }
-                Component.onCompleted: AgentUsage.addCodexView()
-                Component.onDestruction: AgentUsage.removeCodexView()
-            }
+        // Reserve both compact readings before spending spare space on resets.
+        readonly property real quotaRoom: room - Math.ceil(requestedWidth) - spacing
+            - (battery.visible ? battery.width + spacing : 0)
+        WeeklySlot {
+            id: codex
+            isCodex: true
+            budget: rightGroup.quotaRoom
+            captionRoom: budget - (claude.active ? claude.minimum + rightGroup.spacing : 0)
+        }
+        WeeklySlot {
+            id: claude
+            isCodex: false
+            budget: rightGroup.quotaRoom - (codex.active ? codex.minimum + rightGroup.spacing : 0)
+            captionRoom: rightGroup.quotaRoom - (codex.active ? codex.width + rightGroup.spacing : 0)
         }
         StyledText {
             id: clock
@@ -192,6 +202,49 @@ StyledRect {
             font.family: Config.appearance.font.family.mono
             font.pointSize: 10
             color: Colours.palette.m3onSurface
+        }
+    }
+
+    component WeeklySlot: Loader {
+        id: slot
+        required property bool isCodex
+        required property real budget
+        required property real captionRoom
+        readonly property string provider: isCodex ? "Codex" : "Claude"
+        readonly property string format: qsTr("%1 %2% left").arg(provider)
+        readonly property int minimum: 27 + 4 + Math.ceil(metrics.advanceWidth(format.arg("99.99")))
+        active: rightGroup.canShow && budget >= minimum && (isCodex
+            ? Config.bar.telemetry.showCodexWeekly && Config.services.agentUsage.showCodex
+            : Config.bar.telemetry.showClaudeWeekly && Config.services.agentUsage.showClaude)
+        visible: active
+        sourceComponent: Instrument {
+            id: counter
+            artwork: 27
+            readonly property var quota: slot.isCodex ? (AgentUsage.codexError ? null : AgentUsage.codexWeeklyQuota)
+                : (AgentUsage.claudeError ? null : AgentUsage.claudeQuota)
+            readonly property real remaining: Number.isFinite(quota?.usedPercent) ? 100 - quota.usedPercent : -1
+            // Never round a small but nonzero balance down to an exhausted quota.
+            readonly property string amount: remaining > 0 && remaining < 0.01 ? "<0.01" : String(Number(remaining.toFixed(2)))
+            readonly property string compact: remaining < 0 ? qsTr("%1 —").arg(slot.provider) : slot.format.arg(amount)
+            readonly property var date: quota?.resetsAt > 0 ? new Date(quota.resetsAt) : null
+            readonly property string reset: date ? qsTr("resets on %1").arg(date.toLocaleDateString(Qt.locale(), Locale.ShortFormat)) : quota?.resetText || ""
+            readonly property string detail: reset ? compact + " · " + reset : compact
+            text: remaining >= 0 && artwork + 4 + Math.ceil(metrics.advanceWidth(detail)) <= slot.captionRoom ? detail : compact
+            Accessible.name: remaining < 0 ? qsTr("%1 weekly usage unavailable").arg(slot.provider)
+                : qsTr("%1 weekly: %2% left").arg(slot.provider).arg(amount) + (reset ? ", " + reset : "")
+                    + (date ? " " + date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat) : "")
+            HoverHandler { id: hover }
+            Controls.ToolTip.visible: hover.hovered
+            Controls.ToolTip.text: Accessible.name
+            WeeklyDial {
+                anchors.verticalCenter: parent.verticalCenter
+                width: counter.artwork
+                remainingPercent: counter.remaining
+                ink: Colours.palette.m3onSurface
+                sweepInk: remainingPercent >= 0 && remainingPercent <= 10 ? Colours.palette.m3error : ink
+            }
+            Component.onCompleted: slot.isCodex ? AgentUsage.addCodexView() : AgentUsage.addClaudeView()
+            Component.onDestruction: slot.isCodex ? AgentUsage.removeCodexView() : AgentUsage.removeClaudeView()
         }
     }
 
@@ -239,6 +292,8 @@ StyledRect {
             anchors.topMargin: 4
             anchors.bottomMargin: 4
             enableFillets: false
+            border.width: key.activeFocus ? 1 : 0
+            border.color: key.selected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
             color: key.selected ? Colours.palette.m3primary : key.containsMouse ? Colours.palette.m3surfaceContainerHigh : Colours.tPalette.m3surfaceContainer
             ditherRelief: key.pressed ? -0.5 : 0.5
             Rectangle {

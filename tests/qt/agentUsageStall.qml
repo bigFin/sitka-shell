@@ -35,10 +35,10 @@ ShellRoot {
         onTriggered: {
             const meter = root.instrument(bar);
             if (!meter) return;
-            const dial = meter.children.find(child => child.usedPercent !== undefined);
+            const dial = meter.children.find(child => child.remainingPercent !== undefined);
             if (!dial) return;
-            const state = () => `${meter.text} / ${dial.usedPercent} / ${meter.Accessible.name}`;
-            if (root.phase === 0 && dial.usedPercent === 1) {
+            const state = () => `${meter.text} / ${dial.remainingPercent} / ${meter.Accessible.name}`;
+            if (root.phase === 0 && dial.remainingPercent === 99) {
                 console.log("VALID", state());
                 root.issuedAt = Date.now();
                 AgentUsage.refresh(); // The CLI receives this request but remains silent.
@@ -46,12 +46,12 @@ ShellRoot {
             } else if (root.phase === 1 && Date.now() - root.issuedAt >= 100) {
                 console.log("PENDING", state());
                 root.phase++;
-            } else if (root.phase === 2 && dial.usedPercent === -1) {
+            } else if (root.phase === 2 && dial.remainingPercent === -1) {
                 console.log("EXPIRED", state());
                 AgentUsage.refresh(); // Same operation as the next scheduled poll.
-                console.log("RETRY", dial.usedPercent);
+                console.log("RETRY", dial.remainingPercent);
                 root.phase++;
-            } else if (root.phase === 3 && dial.usedPercent === 3) {
+            } else if (root.phase === 3 && dial.remainingPercent === 97) {
                 console.log("RECOVERED", state());
                 console.log("QUOTA_OK"); Qt.quit();
             }

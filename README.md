@@ -105,7 +105,7 @@ Start from the annotated example:
 
 ```sh
 mkdir -p ~/.config/sitka
-cp config/shell.json.example ~/.config/sitka/shell.json
+sed '/^[[:space:]]*\/\//d' config/shell.json.example > ~/.config/sitka/shell.json
 ```
 
 Workspace labels support `"symbol"` (the default), `"number"`, `"name"`, and
@@ -116,20 +116,38 @@ For the horizontal bar, set `bar.layout` to `"top"`. Enable readings independent
 with `bar.telemetry.showCpu`, `bar.telemetry.showMemory`, or `bar.telemetry.showBattery`
 (all default to `false`). A dash means no reading; `stale` marks a previous CPU
 or RAM sample. Dots inside the battery show its charge; they use warning ink
-at 20% or below while discharging. A plus at the terminal means charging.
+at 20% or below while discharging on battery power. A plug at the terminal
+means AC power is connected, even when the battery is full or charging is paused.
 The label gives the percentage and, when available, watts flowing in
 (`+`) or out (`−`). Without a usable rate or room for it, the label shows the
 state instead, e.g. `73% drain` or `100% full`. It uses UPower updates,
 not a bar timer, and disappears when no system battery is present. The clock
 and workspace buttons take priority; hidden readings do not request samples.
 
-Set `bar.telemetry.showCodexWeekly` to `true` to show the percentage **used**
-in the default seven-day Codex limit. Dots follow the needle clockwise from the
-left and use warning ink at 90% used or higher. A needle at the start means
-zero; a dash without a needle means unknown. The dial shares the dashboard’s
-Codex session and respects `services.agentUsage.showCodex`; it does not start
-Claude. A reported reset appears in local time when it fits.
-As space narrows, the reset and then the weekly reading yield to the other readings.
+`bar.telemetry.showCodexWeekly` and `bar.telemetry.showClaudeWeekly` each show
+the percentage **left** in that provider’s weekly quota. Both default to `false`
+and respect `services.agentUsage.showCodex` and `services.agentUsage.showClaude`
+respectively (Claude also defaults off there). The dials share the dashboard’s
+usage service. Dots and needle show the remaining balance; warning ink marks
+10% left or less. A needle at the start means 0% left; a dash without a needle
+means unavailable. When it fits, the caption includes the reported reset: a
+local short date for Codex or Claude’s own reset text. Hover or use the
+accessible name for the full detail when the caption shrinks. Reset details
+yield before either dial, and Claude yields before Codex on narrow bars.
+
+To show the **Toy** button, set the `papertoy` item in `bar.entries` to
+`"enabled": true`. It toggles the same wallpaper service as the sidebar and
+stays selected while on. Set `services.papertoy.shaderPath` if you haven't
+already selected a shader.
+
+With all drawers closed, the bar leaves keyboard focus in your app. To toggle
+Papertoy from the keyboard, add this optional shortcut to the `binds` block
+in your Niri config (choose an unused chord). It uses the packaged `sitka-ipc`
+command and works even when the Toy button is hidden:
+
+```kdl
+Super+Shift+P repeat=false { spawn "sitka-ipc" "call" "papertoy" "toggle"; }
+```
 
 To hide the line around the screen, merge `"border": { "showStroke": false }`
 into your `shell.json`. Set `showStroke` to `true` to restore it (the default).

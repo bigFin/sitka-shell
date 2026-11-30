@@ -16,9 +16,10 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
     const doubles = {
         SysInfo: 'property string osLogo; property bool isDefaultLogo: true',
         Probe: 'property int deviceStarts: 0',
-        UPower: `Component.onCompleted: Probe.deviceStarts++; property QtObject displayDevice: QtObject { property bool ready; property bool isLaptopBattery; property bool isPresent; property int state; property real percentage; property real changeRate }`,
+        Papertoy: 'property bool enabled: false',
+        UPower: `Component.onCompleted: Probe.deviceStarts++; property bool onBattery: true; property QtObject displayDevice: QtObject { property bool ready; property bool isLaptopBattery; property bool isPresent; property int state; property real percentage; property real changeRate }`,
         UPowerDeviceState: 'enum State { Unknown, Charging, Discharging, Empty, FullyCharged, PendingCharge, PendingDischarge }',
-        Config: 'property BarConfig bar: BarConfig {}; property var launcher: ({enabled:true}); property var services: ({useTwelveHourClock:false}); property var appearance: ({font:{family:{mono:"monospace"}}})',
+        Config: 'property BarConfig bar: BarConfig {}; property var launcher: ({enabled:true}); property QtObject services: QtObject { property bool useTwelveHourClock; property QtObject agentUsage: QtObject { property bool showCodex: true; property bool showClaude: true } }; property var appearance: ({font:{family:{mono:"monospace"}}})',
         Colours: 'property var palette: ({m3onSurface:"white",m3error:"salmon",m3primary:"green",m3onPrimary:"black",m3outline:"gray",m3surfaceContainerHigh:"gray"}); property var tPalette: ({m3surface:"black",m3surfaceContainer:"gray"})',
         WorkspaceModel: 'function getWorkspacesForOutput(name) { return [{is_active:true},{is_active:false},{is_active:false}] }',
         Time: 'function format(fmt) { return fmt.includes("ddd") ? "Mon  12:00" : "12:00" }',
@@ -29,6 +30,9 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
             function adjust(domain, delta) { if(domain==='cpu') cpuRefs+=delta; else if(domain==='memory') memoryRefs+=delta; else throw Error(domain) }`,
     };
     if (!liveUsage) doubles.AgentUsage = `property var codexWeeklyQuota: null; property string codexError; property int codexRefs: 0
+        property var claudeQuota: null; property string claudeError; property int claudeRefs: 0
+        function addClaudeView() { claudeRefs++ }
+        function removeClaudeView() { claudeRefs-- }
         function addCodexView() { codexRefs++ }
         function removeCodexView() { codexRefs-- }`;
     write('qmldir', [

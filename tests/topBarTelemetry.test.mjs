@@ -21,4 +21,6 @@ test('top bar: independent optional readings, geometry and per-view leases', { s
     assert.ifError(result.error);
     assert.equal(result.status, 0, log);
     assert.doesNotMatch(log, /QWARN|ReferenceError|TypeError/);
+    assert.match(log, /0 failed, 0 skipped/);
+    t.diagnostic(log.match(/Totals: .*/)[0]);
 });

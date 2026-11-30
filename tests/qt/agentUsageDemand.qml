@@ -21,6 +21,7 @@ ShellRoot {
             } else if (root.phase === 1) {
                 if (AgentUsage.codexWeeklyQuota?.usedPercent !== 1) return;
                 AgentUsage.addView(); // Just Claude is new demand.
+                AgentUsage.addClaudeView(); // A second consumer must not start a second CLI.
                 AgentUsage.removeCodexView();
                 AgentUsage.removeCodexView();
                 if (!AgentUsage.pollingActive) return;
@@ -28,11 +29,19 @@ ShellRoot {
                 if (AgentUsage.claudeLoading) return;
                 AgentUsage.addCodexView();
                 AgentUsage.removeView();
+                if (!AgentUsage.claudeWanted) { Qt.quit(); return; }
+                AgentUsage.removeClaudeView();
                 if (!AgentUsage.pollingActive) return;
                 AgentUsage.refresh(); // A bar-only poll must not read Claude.
             } else if (root.phase === 3) {
                 if (AgentUsage.codexWeeklyQuota?.usedPercent !== 2) return;
                 AgentUsage.removeCodexView();
+                if (AgentUsage.pollingActive) return;
+                AgentUsage.addClaudeView(); // Resume from idle: don't present the cached week.
+                if (AgentUsage.codexWanted || AgentUsage.claudeQuota) { Qt.quit(); return; }
+            } else if (root.phase === 4) {
+                if (AgentUsage.claudeLoading || AgentUsage.claudeQuota?.usedPercent !== 67) return;
+                AgentUsage.removeClaudeView();
                 if (AgentUsage.pollingActive) return;
                 console.log("QUOTA_OK"); Qt.quit();
             }

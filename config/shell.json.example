@@ -58,10 +58,10 @@
     },
     "bar": {
         // "top" opts into a fixed 32px launcher/workspaces/clock strip. The
-        // entries, pin and reveal settings below still belong to the sidebar.
+        // papertoy entry is shared; other entries, pin and reveal are sidebar-only.
         "layout": "sidebar",
         // Top layout only. Readings yield to workspace buttons and the clock.
-        "telemetry": { "showCpu": false, "showMemory": false, "showBattery": false, "showCodexWeekly": false },
+        "telemetry": { "showCpu": false, "showMemory": false, "showBattery": false, "showCodexWeekly": false, "showClaudeWeekly": false },
         // Bar reveal behavior:
         // - "corner": click corner trigger to show bar (default, no window shoving)
         // - "hover": show bar when mouse is near left edge  
@@ -105,6 +105,7 @@
             { "id": "statusIcons", "enabled": true },
             { "id": "power", "enabled": false },
             { "id": "controlcenter", "enabled": false },
+            { "id": "papertoy", "enabled": false },
             { "id": "logoToggle", "enabled": false }
         ]
     },

@@ -140,6 +140,7 @@ JsonObject {
         property bool showMemory: false
         property bool showBattery: false
         property bool showCodexWeekly: false
+        property bool showClaudeWeekly: false
     }
 
     component Sizes: JsonObject {

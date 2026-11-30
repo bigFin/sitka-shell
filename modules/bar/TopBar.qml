@@ -2,11 +2,13 @@ pragma ComponentBehavior: Bound
 
 import qs.components
 import qs.services
+import qs.utils
 import "../../config"
 import "../../utils/scripts/dashboardData.js" as DashboardData
 import Quickshell
 import Quickshell.Services.UPower
 import QtQuick
+import QtQuick.Controls.impl as ControlsImpl
 
 StyledRect {
     id: root
@@ -36,10 +38,34 @@ StyledRect {
         height: parent.height
         width: visible ? 56 : 0
         visible: Config.launcher.enabled
-        label: qsTr("Apps")
+        label: distroLogo.visible ? "" : qsTr("Apps")
         description: qsTr("Open launcher")
         selected: root.visibilities.launcher
         onTriggered: root.visibilities.setDrawer("launcher", !root.visibilities.launcher, "explicit")
+
+        Image {
+            id: distroLogo
+            anchors.centerIn: parent
+            width: Math.max(0, Math.min(18, apps.height - 10))
+            height: width
+            sourceSize: Qt.size(width, height)
+            fillMode: Image.PreserveAspectFit
+            source: SysInfo.isDefaultLogo ? "" : SysInfo.osLogo
+            visible: status === Image.Ready
+            Accessible.ignored: true
+
+            // Edge the artwork in the key's ink without flattening multi-colour logos.
+            ControlsImpl.ColorImage {
+                z: -1
+                anchors.fill: parent
+                anchors.margins: -1
+                source: distroLogo.source
+                sourceSize: distroLogo.sourceSize
+                fillMode: Image.PreserveAspectFit
+                color: apps.selected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                Accessible.ignored: true
+            }
+        }
     }
 
     ListView {

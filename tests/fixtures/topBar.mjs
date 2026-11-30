@@ -14,6 +14,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
     write('StyledText.qml', 'import QtQuick\nText {}');
     write('StyledRect.qml', 'import QtQuick\nRectangle { property bool enableFillets; property real ditherRelief }');
     const doubles = {
+        SysInfo: 'property string osLogo; property bool isDefaultLogo: true',
         Probe: 'property int deviceStarts: 0',
         UPower: `Component.onCompleted: Probe.deviceStarts++; property QtObject displayDevice: QtObject { property bool ready; property bool isLaptopBattery; property bool isPresent; property int state; property real percentage; property real changeRate }`,
         UPowerDeviceState: 'enum State { Unknown, Charging, Discharging, Empty, FullyCharged, PendingCharge, PendingDischarge }',

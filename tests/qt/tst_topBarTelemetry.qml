@@ -26,6 +26,47 @@ TestCase {
         tryCompare(SystemUsage, "cpuRefs", cpu);
         tryCompare(SystemUsage, "memoryRefs", memory);
     }
+    QtObject {
+        id: drawer
+        property bool launcher
+        property string request
+        function setDrawer(name, open, intent) { request = [name, open, intent].join(":"); launcher = open }
+    }
+    function test_launcherLogo() {
+        const first = createTemporaryObject(bar, testCase, {visibilities: drawer});
+        const key = first.children.find(child => child.Accessible.name === "Open launcher");
+        verify(key);
+        compare(key.Accessible.role, Accessible.Button);
+        compare(key.width, 56);
+        compare(key.height, first.height);
+        // A valid image marked as the shell default must still read Apps.
+        SysInfo.osLogo = "data:image/x-portable-pixmap,P3%0A1%201%0A255%0A255%200%200%0A";
+        verify(label(key, "Apps"));
+        SysInfo.isDefaultLogo = false;
+        tryVerify(() => !label(key, "Apps"), 1000, "a resolved distro logo replaces Apps");
+        const image = key.children.find(child => child.status === Image.Ready && child.visible);
+        verify(image && image.Accessible.ignored);
+        tryVerify(() => grabImage(key).pixel(28, 16).toString() === "#ff0000", 1000, "preserve the artwork");
+        tryVerify(() => grabImage(key).pixel(18, 16).toString() === "#ffffff", 1000, "normal foreground edge");
+        mouseClick(key, 1, 1); // Target includes the area outside the artwork.
+        compare(drawer.request, "launcher:true:explicit");
+        compare(key.selected, true);
+        tryVerify(() => grabImage(key).pixel(18, 16).toString() === "#000000", 1000, "selected foreground edge");
+        key.Accessible.pressAction();
+        compare(drawer.request, "launcher:false:explicit");
+        compare(key.selected, false);
+        mouseClick(key, key.width / 2, key.height / 2);
+        compare(drawer.request, "launcher:true:explicit");
+        compare(key.selected, true);
+        SysInfo.osLogo = "";
+        verify(label(key, "Apps"));
+        SysInfo.isDefaultLogo = true;
+        Config.launcher = ({enabled:false});
+        verify(!key.visible);
+        compare(key.width, 0);
+        Config.launcher = ({enabled:true});
+
+    }
     function test_codexWeekly() {
         const first = createTemporaryObject(bar, testCase);
         compare(Config.bar.telemetry.showCodexWeekly, false);

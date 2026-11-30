@@ -3,6 +3,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Controls.impl as ControlsImpl
 
 Singleton {
     id: root
@@ -11,13 +12,24 @@ Singleton {
     property string osPrettyName
     property string osId
     property list<string> osIdLike
-    property string osLogo: `file://${Quickshell.shellDir}/assets/logo.svg`
-    property bool isDefaultLogo: true
+    property string distroLogo
+    readonly property bool isDefaultLogo: !distroLogo
+    readonly property string osLogo: distroLogo || `file://${Quickshell.shellDir}/assets/logo.svg`
 
     property string uptime
     readonly property string user: Quickshell.env("USER")
     readonly property string wm: Quickshell.env("XDG_CURRENT_DESKTOP") || Quickshell.env("XDG_SESSION_DESKTOP")
     readonly property string shell: (Quickshell.env("SHELL") || "").split("/").pop()
+
+    // IconImage resolves the theme entry to its actual file. Share that file
+    // only after decoding it: image://icon returns a checkerboard on failure.
+    Component {
+        id: logoProbe
+        ControlsImpl.IconImage {
+            asynchronous: false
+            sourceSize: Qt.size(128, 128) // The lock screen also uses this file.
+        }
+    }
 
     FileView {
         id: osRelease
@@ -33,11 +45,22 @@ Singleton {
             root.osId = fd("ID");
             root.osIdLike = fd("ID_LIKE").split(" ");
 
-            const logo = Quickshell.iconPath(fd("LOGO"), true);
-            if (logo) {
-                root.osLogo = logo;
-                root.isDefaultLogo = false;
+            // Prefer the distro's declared logo. Only try aliases for an exact ID,
+            // never a parent's branding from ID_LIKE.
+            const aliases = root.osId === "nixos" ? ["nix-snowflake", "distributor-logo-nixos"]
+                          : root.osId === "arch" ? ["archlinux-logo", "distributor-logo-archlinux"] : [];
+            let logo = "";
+            for (const name of [fd("LOGO"), ...aliases]) {
+                if (!name || !Quickshell.hasThemeIcon(name))
+                    continue;
+                const probe = logoProbe.createObject(root, { name });
+                if (probe.status === Image.Ready)
+                    logo = probe.source.toString();
+                probe.destroy();
+                if (logo)
+                    break;
             }
+            root.distroLogo = logo;
         }
     }
 

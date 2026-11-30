@@ -30,7 +30,5 @@
 - Configuration stays declarative through `shell.json` or Home Manager.
 - Personal configuration, crash dumps, logs, and generated build output do not
   belong in the repository.
-- The removed `caelestia-cli` theme and dots-management workflows are not
-  planned to return.
 - Hyprland compatibility is welcome when it fits the shared service layer, but
   Niri remains the primary target.

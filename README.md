@@ -1,11 +1,7 @@
 # Sitka Shell
 
 Sitka Shell is a Niri-first desktop shell built with
-[Quickshell](https://github.com/quickshell/quickshell). It began as a fork of
-[Niri Caelestia Shell](https://github.com/0lxy/niri-caelestia-shell) and
-[Caelestia Shell](https://github.com/caelestia-shell/caelestia-shell), but its
-configuration, window-manager integration, visual language, and service layer
-have diverged substantially.
+[Quickshell](https://github.com/quickshell/quickshell).
 
 ![Sitka Shell desktop](assets/left-bar.png)
 
@@ -269,10 +265,11 @@ buckets are opt-in:
 The dashboard profile image is read from `~/.face`. Wallpapers default to
 `~/Pictures/Wallpapers`.
 
-## Credits
+## Origins
 
-- [Caelestia Shell](https://github.com/caelestia-shell/caelestia-shell)
-- [Niri Caelestia Shell](https://github.com/0lxy/niri-caelestia-shell)
-- [Quickshell](https://github.com/quickshell/quickshell)
-- [Niri](https://github.com/YaLTeR/niri)
-- All upstream and Sitka Shell contributors
+Sitka Shell was originally derived from
+[Caelestia Shell](https://github.com/caelestia-dots/shell) via
+[Niri Caelestia Shell](https://github.com/jutraim/niri-caelestia-shell).
+It remains licensed under the [GNU GPLv3](LICENSE). Thanks to the upstream
+and Sitka Shell contributors and to the [Niri](https://github.com/YaLTeR/niri)
+and Quickshell projects.

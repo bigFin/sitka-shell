@@ -110,6 +110,12 @@ void CachingImageManager::updateSource(const QString& path) {
     const auto watcher = new QFutureWatcher<QString>(this);
 
     connect(watcher, &QFutureWatcher<QString>::finished, this, [watcher, path, this]() {
+        // The hash is no longer pending, even if the item has no geometry yet.
+        // Let the next size change retry the same path.
+        if (m_shaPath == path) {
+            m_shaPath.clear();
+        }
+
         if (m_path != path) {
             // Object is destroyed or path has changed, ignore
             watcher->deleteLater();
@@ -151,11 +157,6 @@ void CachingImageManager::updateSource(const QString& path) {
         } else {
             m_item->setProperty("source", QUrl::fromLocalFile(path));
             createCache(path, cache.toLocalFile(), fillMode, size);
-        }
-
-        // Clear current running sha if same
-        if (m_shaPath == path) {
-            m_shaPath = QString();
         }
 
         watcher->deleteLater();

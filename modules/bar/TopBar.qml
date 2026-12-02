@@ -83,16 +83,16 @@ StyledRect {
             && root.width >= x + 38 + 4 + strip.count * 30 + 8 + clock.width + rightGroup.anchors.rightMargin
         sourceComponent: Keycap {
             objectName: "papertoyKey"
-            label: qsTr("Toy")
-            description: qsTr("Papertoy wallpaper")
-            selected: Papertoy.enabled
+            label: Papertoy.mode === "auto" ? qsTr("Auto") : qsTr("Toy")
+            description: qsTr("Papertoy wallpaper: %1").arg(Papertoy.mode)
+            selected: Papertoy.wallpaperRequested
             Accessible.checkable: true
             Accessible.checked: selected
             activeFocusOnTab: true
             Keys.onSpacePressed: event => { if (!event.isAutoRepeat) triggered(); }
             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) triggered(); }
             Keys.onEnterPressed: event => { if (!event.isAutoRepeat) triggered(); }
-            onTriggered: Papertoy.enabled = !Papertoy.enabled
+            onTriggered: Papertoy.toggle()
             Controls.ToolTip.visible: containsMouse
             Controls.ToolTip.text: description
         }

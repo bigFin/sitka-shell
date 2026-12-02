@@ -7,14 +7,12 @@ import QtQuick
 // GameMode - low-distraction toggle for gaming sessions.
 //
 // While enabled: screen stays on (idle inhibitor) and the papertoy
-// background engine is parked. Previous states are restored on exit.
-// ScreensaverService reads Papertoy state live, so lock/unlock cycles
-// during a session behave normally.
+// background engine is parked. Papertoy observes enabled directly; Game Mode
+// never changes the user's selected wallpaper mode.
 Singleton {
     id: root
 
     property alias enabled: props.enabled
-    property bool savedPapertoy: false
     property bool savedInhibitor: false
 
     PersistentProperties {
@@ -40,14 +38,11 @@ Singleton {
     }
 
     function apply(): void {
-        root.savedPapertoy = Papertoy.enabled;
         root.savedInhibitor = IdleInhibitor.enabled;
-        Papertoy.enabled = false;
         IdleInhibitor.enabled = true;
     }
 
     function restore(): void {
-        Papertoy.enabled = root.savedPapertoy;
         IdleInhibitor.enabled = root.savedInhibitor;
     }
 

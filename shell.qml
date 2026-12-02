@@ -17,6 +17,7 @@ ShellRoot {
         Component.onCompleted: {
             StateStats.ensureLoaded();
             GameMode.ensureLoaded();
+            Papertoy.ensureLoaded(); // Replay mode even when neither bar shows Toy.
         }
     }
 

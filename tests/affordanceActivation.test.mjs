@@ -105,7 +105,7 @@ QtObject { readonly property color launcherSecondaryText: palette.m3outline; rea
     write('doubles/WindowFactory.qml', `pragma Singleton
 import QtQuick
 QtObject { property int calls: 0; property var lastOptions; function create(parent, options) { calls++; lastOptions = options; } }`);
-    write('StyledRect.qml', 'import QtQuick\nRectangle { property int filletSize: 4; property bool dithered: true }');
+    write('StyledRect.qml', 'import QtQuick\nRectangle { property int filletSize: 4; property bool dithered: true; property bool enableFillets: true }');
     write('StyledClippingRect.qml', 'import QtQuick\nRectangle { clip: true }');
     write('StyledText.qml', 'import QtQuick\nText { property bool animate }');
     write('MaterialIcon.qml', 'import QtQuick\nText { property real fill: 0; property bool animate }');
@@ -127,7 +127,7 @@ QtObject { property int calls: 0; property var lastOptions; function create(pare
     for (const [name, props] of Object.entries({
       Paths: 'property string config: ""; function shortenHome(path) { return path; }',
       Images: 'property var validImageExtensions: []',
-      Papertoy: 'property bool enabled: false; property string currentShaderPath: ""',
+      Papertoy: 'property string mode: "off"; property bool running; function setMode(value) { mode = value } property string currentShaderPath: ""',
       Wallpapers: `property var list: [${entry('user')}]; property int calls; property string last; function setWallpaper(path) { last = path; calls++; }`,
     })) {
       fs.appendFileSync(path.join(dir, 'doubles/qmldir'), `singleton ${name} 1.0 ${name}.qml\n`);

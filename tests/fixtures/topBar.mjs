@@ -17,7 +17,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
         SystemTray: 'property QtObject items: QtObject { property var values: [] }',
         SysInfo: 'property string osLogo; property bool isDefaultLogo: true',
         Probe: 'property int deviceStarts: 0',
-        Papertoy: 'property bool enabled: false',
+        Papertoy: 'property string mode: "off"; readonly property bool wallpaperRequested: mode === "on"; function toggle() { mode = wallpaperRequested ? "off" : "on" }',
         UPower: `Component.onCompleted: Probe.deviceStarts++; property bool onBattery: true; property QtObject displayDevice: QtObject { property bool ready; property bool isLaptopBattery; property bool isPresent; property int state; property real percentage; property real changeRate }`,
         UPowerDeviceState: 'enum State { Unknown, Charging, Discharging, Empty, FullyCharged, PendingCharge, PendingDischarge }',
         Config: 'property BarConfig bar: BarConfig {}; property var launcher: ({enabled:true}); property QtObject services: QtObject { property bool useTwelveHourClock; property QtObject agentUsage: QtObject { property bool showCodex: true; property bool showClaude: true } }; property var appearance: ({font:{family:{mono:"monospace"}}})',

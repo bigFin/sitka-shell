@@ -35,6 +35,27 @@ TestCase {
         const second = Wallpapers.list[0];
         before.forceActiveFocus();
         keyClick(Qt.Key_Tab);
+        const modeFocus = () => testCase.Window.window.activeFocusItem;
+        compare(modeFocus().Accessible.name, "Papertoy: Off");
+        const off = modeFocus();
+        verify(modeFocus().Accessible.checked);
+        keyClick(Qt.Key_Tab);
+        compare(modeFocus().Accessible.name, "Papertoy: On");
+        compare(Papertoy.mode, "off"); // traversal is not a choice
+        keyClick(Qt.Key_Return);
+        compare(Papertoy.mode, "on");
+        keyClick(Qt.Key_Tab);
+        compare(modeFocus().Accessible.name, "Papertoy: Auto");
+        keyClick(Qt.Key_Space);
+        compare(Papertoy.mode, "auto");
+        verify(modeFocus().Accessible.checked);
+        const auto = modeFocus();
+        mouseClick(off);
+        compare(Papertoy.mode, "off");
+        auto.Accessible.pressAction();
+        compare(Papertoy.mode, "auto");
+        auto.forceActiveFocus();
+        keyClick(Qt.Key_Tab);
         const defaultTile = focusedTile(first);
         compare(Wallpapers.calls, 0);
         keyClick(Qt.Key_Return);
@@ -55,8 +76,10 @@ TestCase {
         defaultTile.Accessible.pressAction();
         compare(Wallpapers.last, first.path);
         compare(Wallpapers.calls, 3);
+        for (let i = 0; i < 3; i++) keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
         keyClick(Qt.Key_Backtab, Qt.ShiftModifier);
         verify(before.activeFocus);
+        for (let i = 0; i < 3; i++) keyClick(Qt.Key_Tab);
         keyClick(Qt.Key_Tab);
         keyClick(Qt.Key_Tab);
         keyClick(Qt.Key_Enter);

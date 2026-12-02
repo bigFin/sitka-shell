@@ -48,9 +48,15 @@ Central coordinator managing state transitions between:
 ### 3. Papertoy Service
 Manages the papertoy shader wallpaper/screensaver process.
 
-**Key enhancement:** `layer` property
-- `background` - Behind all windows (wallpaper mode)
-- `overlay` - Above all windows (screensaver mode)
+The layer names in this state diagram describe requests, not observed surfaces.
+Sitka intentionally does not pass `--layer` to the packaged renderer. The
+screensaver may request `overlay`, but the renderer uses its default layer.
+
+The wallpaper mode (Off, On, Auto on AC) is independent of these temporary
+requests. Game Mode and configured DPMS/lock pauses take precedence; otherwise
+a screensaver requests the renderer even in Off. Lock UI with
+`papertoyAsBackground` enabled follows the wallpaper mode. Releasing an
+override reevaluates the current mode and power, not a saved running flag.
 
 ### 4. Lock.qml (WlSessionLock)
 Wayland session lock surface for authentication.
@@ -132,12 +138,15 @@ sitka-ipc call screensaver isScreensaverActive
 sitka-ipc call screensaver isLocked
 
 # Papertoy Service
+sitka-ipc call papertoy getMode             # persisted off/on/auto
+sitka-ipc call papertoy setMode auto        # also accepts off or on
 sitka-ipc call papertoy enable
 sitka-ipc call papertoy disable
 sitka-ipc call papertoy toggle
-sitka-ipc call papertoy isEnabled
-sitka-ipc call papertoy getLayer            # background/overlay
-sitka-ipc call papertoy setLayer overlay    # Switch layer
+sitka-ipc call papertoy isEnabled           # effective policy, including overrides
+sitka-ipc call papertoy isRunning           # actual renderer process
+sitka-ipc call papertoy getLayer            # logical layer request
+sitka-ipc call papertoy setLayer overlay    # set preferred logical layer
 sitka-ipc call papertoy getShaderPath
 sitka-ipc call papertoy setShaderPath /path/to/shader.glsl
 
@@ -243,27 +252,9 @@ in {
 
 ### Required
 - **swayidle** - Wayland idle detector
-- **papertoy** - Shadertoy-compatible shader renderer (with `--layer` support)
+- **papertoy** - Shadertoy-compatible shader renderer
 - **sitka-shell** - This shell (provides ScreensaverService, Papertoy service, Lock)
 
-### Papertoy --layer Feature
-
-The `--layer` CLI option is **required** for overlay mode. This is a custom addition to papertoy.
-
-```bash
-# Usage
-papertoy --layer overlay /path/to/shader.glsl
-
-# Available layers
-papertoy --layer background  # Default, behind all windows
-papertoy --layer bottom      # Above background
-papertoy --layer top         # Below overlay
-papertoy --layer overlay     # Above all windows (screensaver mode)
-```
-
-**Status:** This feature is not yet upstream. Use the fork at:
-- Fork: `github:bigFin/papertoy` (branch: `feature/layer-option` when created)
-- Upstream: `github:sin-ack/papertoy`
 
 ## Niri Configuration
 
@@ -307,9 +298,8 @@ sitka-ipc call papertoy getLayer
 - Restart: `pkill -f quickshell; sitka-shell &`
 
 **Screensaver appears behind windows**
-- Papertoy layer is not set to "overlay"
-- Check: `sitka-ipc call papertoy getLayer`
-- This requires papertoy with `--layer` support
+- This is expected with the packaged renderer. `getLayer` reports the shell's
+  request; it cannot move the renderer's Wayland surface.
 
 **swayidle not triggering**
 - Check idle inhibitors: video players, presentations

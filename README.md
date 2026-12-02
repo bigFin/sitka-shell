@@ -142,10 +142,19 @@ local short date for Codex or Claude’s own reset text. Hover or use the
 accessible name for the full detail when the caption shrinks. Reset details
 yield before either dial, and Claude yields before Codex on narrow bars.
 
-To show the **Toy** button, set the `papertoy` item in `bar.entries` to
-`"enabled": true`. It toggles the same wallpaper service as the sidebar and
-stays selected while on. Set `services.papertoy.shaderPath` if you haven't
-already selected a shader.
+In **Control Center → Background**, choose **Off**, **On**, or **Auto** for
+Papertoy. Auto runs the shader on confirmed AC power, including at full charge;
+it stops on battery or when UPower is unavailable. On and Off ignore power.
+Select a shader or set `services.papertoy.shaderPath`. Your choice defaults to
+Off and is saved in `$XDG_STATE_HOME/sitka/papertoy/mode.txt` (state home
+defaults to `~/.local/state`), without rewriting your declarative config.
+
+To show the **Toy** shortcut, enable the `papertoy` item in `bar.entries`.
+The two bars toggle the same wallpaper choice between explicit On and Off.
+In Auto the top key reads **Auto** (sidebar: **A**); pressing it chooses the
+opposite of what Auto currently requests. Hiding the key does not change the
+mode. Game Mode, lock, screensaver and monitor sleep can override the renderer
+temporarily without changing the saved choice.
 
 With all drawers closed, the bar leaves keyboard focus in your app. To toggle
 Papertoy from the keyboard, add this optional shortcut to the `binds` block

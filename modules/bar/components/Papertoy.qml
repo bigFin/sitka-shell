@@ -1,5 +1,5 @@
 import qs.components
-import qs.services
+import qs.services as Services
 import "../../../config"
 import Quickshell
 import QtQuick
@@ -11,7 +11,10 @@ StyledRect {
     implicitHeight: icon.implicitHeight + Config.appearance.padding.small * 2
 
     radius: Config.appearance.rounding.full
-    color: Qt.alpha(Colours.palette.m3primaryContainer, Papertoy.enabled ? 1 : 0)
+    color: Qt.alpha(Services.Colours.palette.m3primaryContainer, Services.Papertoy.wallpaperRequested ? 1 : 0)
+    Accessible.role: Accessible.Button
+    Accessible.name: qsTr("Papertoy wallpaper: %1").arg(Services.Papertoy.mode)
+    Accessible.onPressAction: Services.Papertoy.toggle()
 
     StateLayer {
         anchors.fill: parent
@@ -23,7 +26,7 @@ StyledRect {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            Papertoy.enabled = !Papertoy.enabled;
+            Services.Papertoy.toggle();
         }
     }
 
@@ -33,8 +36,8 @@ StyledRect {
         anchors.centerIn: parent
 
         animate: true
-        text: Papertoy.enabled ? "󰫕" : "󰫖"
-        color: Papertoy.enabled ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3secondary
+        text: Services.Papertoy.mode === "auto" ? qsTr("A") : Services.Papertoy.wallpaperRequested ? "󰫕" : "󰫖"
+        color: Services.Papertoy.wallpaperRequested ? Services.Colours.palette.m3onPrimaryContainer : Services.Colours.palette.m3secondary
         font.bold: true
         font.pointSize: Config.appearance.font.size.large
     }

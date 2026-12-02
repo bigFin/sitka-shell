@@ -29,6 +29,7 @@ qt_add_qml_module(sitka
         cavaprovider.hpp cavaprovider.cpp
         desktopdatabase.hpp desktopdatabase.cpp
         notificationbackend.hpp notificationbackend.cpp
+        externalpower.hpp externalpower.cpp
 )
 
 qt_add_shaders(sitka sitka_surface_material

@@ -15,6 +15,14 @@ Item {
     id: root
     anchors.fill: parent
 
+    function ensureVisible(item: Item): void {
+        scroll.cancelFlick();
+        const top = item.mapToItem(scroll.contentItem, 0, 0).y;
+        if (top < scroll.contentY) scroll.contentY = top;
+        else if (top + item.height > scroll.contentY + scroll.height)
+            scroll.contentY = Math.min(top, top + item.height - scroll.height);
+    }
+
     property FileSystemModel defaultWallpapersModel: FileSystemModel {
         path: Paths.config + "/Images"
         filter: FileSystemModel.Images
@@ -42,16 +50,7 @@ Item {
                 Wallpapers.setWallpaper(modelData.path);
             }
 
-            onActiveFocusChanged: {
-                if (!activeFocus)
-                    return;
-                scroll.cancelFlick();
-                const top = mapToItem(scroll.contentItem, 0, 0).y;
-                if (top < scroll.contentY)
-                    scroll.contentY = top;
-                else if (top + height > scroll.contentY + scroll.height)
-                    scroll.contentY = Math.min(top, top + height - scroll.height);
-            }
+            onActiveFocusChanged: if (activeFocus) root.ensureVisible(tile)
 
             Item {
                 anchors.fill: parent
@@ -185,41 +184,53 @@ Item {
                 topPadding: Config.appearance.padding.large
             }
 
-            // Papertoy Toggle Button
-            StyledRect {
-                width: parent.width
-                height: 50
-                radius: Config.appearance.rounding.normal
-                color: Papertoy.enabled 
-                    ? Colours.palette.m3primaryContainer 
-                    : Colours.tPalette.m3surfaceContainerHigh
+            Row {
+                id: modes
+                width: parent.width - 2 * contentCol.padding
+                spacing: Config.appearance.spacing.small
 
-                Row {
-                    anchors.centerIn: parent
-                    spacing: Config.appearance.spacing.normal
-                    
-                    StyledText {
-                        text: Papertoy.enabled ? "󰫕" : "󰫖"
-                        animate: true
-                        color: Papertoy.enabled 
-                            ? Colours.palette.m3onPrimaryContainer 
-                            : Colours.palette.m3primary
-                        font.pointSize: Config.appearance.font.size.large
-                    }
-                    
-                    StyledText {
-                        text: Papertoy.enabled ? qsTr("Shader Active") : qsTr("Enable Shader Background")
-                        font.bold: true
-                        color: Papertoy.enabled 
-                            ? Colours.palette.m3onPrimaryContainer 
-                            : Colours.palette.m3onSurface
+                Repeater {
+                    model: ["off", "on", "auto"]
+                    delegate: StyledRect {
+                        id: choice
+                        required property string modelData
+                        readonly property bool selected: Papertoy.mode === modelData
+                        readonly property string label: modelData === "off" ? qsTr("Off") : modelData === "on" ? qsTr("On") : qsTr("Auto")
+                        width: (modes.width - 2 * modes.spacing) / 3
+                        height: 40
+                        radius: Config.appearance.rounding.normal
+                        color: selected ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainerHigh
+                        enableFillets: false // Keep the keyboard focus border visible in every theme.
+                        border.width: activeFocus ? 2 : 0
+                        border.color: selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: qsTr("Papertoy: %1").arg(label)
+                        Accessible.checkable: true
+                        Accessible.checked: selected
+                        Accessible.onPressAction: selectMode()
+                        Keys.onReturnPressed: event => KeyboardActivation.invoke(event, selectMode)
+                        Keys.onEnterPressed: event => KeyboardActivation.invoke(event, selectMode)
+                        Keys.onSpacePressed: event => KeyboardActivation.invoke(event, selectMode)
+                        onActiveFocusChanged: if (activeFocus) root.ensureVisible(choice)
+                        function selectMode(): void { Papertoy.setMode(modelData); }
+                        StyledText {
+                            anchors.centerIn: parent
+                            text: choice.label
+                            font.bold: choice.selected
+                            color: choice.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        }
+                        StateLayer { radius: choice.radius; onClicked: choice.selectMode() }
                     }
                 }
+            }
 
-                StateLayer {
-                    radius: parent.radius
-                    onClicked: Papertoy.enabled = !Papertoy.enabled
-                }
+            StyledText { text: qsTr("Auto runs only when plugged in."); color: Colours.palette.m3onSurfaceVariant }
+
+            StyledText {
+                text: !Papertoy.currentShaderPath ? qsTr("Choose a shader to start the wallpaper.")
+                    : Papertoy.running ? qsTr("Shader running") : qsTr("Shader stopped")
+                color: Colours.palette.m3onSurfaceVariant
             }
 
             // Current Shader Path Display

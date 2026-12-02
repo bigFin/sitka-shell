@@ -252,26 +252,31 @@ TestCase {
         Config.bar.entries = [{id:"papertoy", enabled:true}];
         const key = keyOf(first);
         verify(key && key.visible);
-        compare(key.Accessible.name, "Papertoy wallpaper");
+        compare(key.Accessible.name, "Papertoy wallpaper: off");
         verify(key.Accessible.checkable && !key.Accessible.checked);
         const sample = key.mapToItem(first, 4, 8);
         const fill = () => grabImage(first).pixel(sample.x, sample.y).toString();
         tryVerify(() => fill() === "#808080");
         mouseClick(key);
-        verify(Papertoy.enabled && keyOf(second).selected && key.Accessible.checked);
+        verify(Papertoy.mode === "on" && keyOf(second).selected && key.Accessible.checked);
         tryVerify(() => fill() === "#008000");
         key.Accessible.pressAction();
-        verify(!Papertoy.enabled);
+        compare(Papertoy.mode, "off");
         key.forceActiveFocus();
         keyClick(Qt.Key_Space);
-        verify(Papertoy.enabled);
+        compare(Papertoy.mode, "on");
         keyClick(Qt.Key_Return);
-        verify(!Papertoy.enabled);
+        compare(Papertoy.mode, "off");
+        Papertoy.mode = "auto";
+        compare(key.label, "Auto");
+        compare(keyOf(second).Accessible.name, "Papertoy wallpaper: auto");
         first.width = 230;
         tryVerify(() => !keyOf(first)?.visible);
         tryCompare(first.children.find(child => child.count === 3), "width", 90);
         Config.bar.entries = original;
         tryVerify(() => !keyOf(second)?.visible);
+        compare(Papertoy.mode, "auto");
+        Papertoy.mode = "off";
     }
     function test_battery() {
         const first = createTemporaryObject(bar, testCase);

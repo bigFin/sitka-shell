@@ -5,7 +5,7 @@ import { join } from 'node:path';
 export function stageTopBar(dir, { liveUsage = false } = {}) {
     const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8');
     const write = (name, text) => writeFileSync(join(dir, name), text);
-    write('TopBar.qml', read('modules/bar/TopBar.qml').replace(/^import (qs\.\S+|"\.\.\/\.\.\/config"|Quickshell|Quickshell\.Services\.UPower)$/gm,
+    write('TopBar.qml', read('modules/bar/TopBar.qml').replace(/^import (qs\.\S+|"\.\.\/\.\.\/config"|Quickshell|Quickshell\.Services\.(UPower|SystemTray))$/gm,
         line => liveUsage && line === 'import qs.services' ? line : '')
         .replace('../../utils/scripts/dashboardData.js', 'dashboardData.js').replace(/required property (ShellScreen|PersistentProperties) /g, 'required property var '));
     write('dashboardData.js', read('utils/scripts/dashboardData.js'));
@@ -14,6 +14,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
     write('StyledText.qml', 'import QtQuick\nText {}');
     write('StyledRect.qml', 'import QtQuick\nRectangle { property bool enableFillets; property real ditherRelief }');
     const doubles = {
+        SystemTray: 'property QtObject items: QtObject { property var values: [] }',
         SysInfo: 'property string osLogo; property bool isDefaultLogo: true',
         Probe: 'property int deviceStarts: 0',
         Papertoy: 'property bool enabled: false',

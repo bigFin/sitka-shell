@@ -124,6 +124,13 @@ state instead, e.g. `73% drain` or `100% full`. It uses UPower updates,
 not a bar timer, and disappears when no system battery is present. The clock
 and workspace buttons take priority; hidden readings do not request samples.
 
+Two optional keys use the space left after the readings. `bar.showQuickSettings`
+opens this screen’s Utilities drawer for WiFi, Bluetooth and the volume mixer.
+`bar.showTrayOverflow` shows **Tray** only when apps have registered items.
+Click an item for its default action (or menu for menu-only items), right-click
+for its menu, or middle-click for its secondary action. Escape dismisses the
+drawer and returns keyboard input to your app. Both keys default off.
+
 `bar.telemetry.showCodexWeekly` and `bar.telemetry.showClaudeWeekly` each show
 the percentage **left** in that provider’s weekly quota. Both default to `false`
 and respect `services.agentUsage.showCodex` and `services.agentUsage.showClaude`

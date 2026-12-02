@@ -5,6 +5,7 @@ import qs.modules.session as Session
 import qs.modules.launcher as Launcher
 import qs.modules.dashboard as Dashboard
 import qs.modules.bar.popouts as BarPopouts
+import qs.modules.bar as Bar
 import qs.modules.utilities as Utilities
 import Quickshell
 import QtQuick
@@ -15,6 +16,7 @@ Item {
     required property ShellScreen screen
     required property PersistentProperties visibilities
     required property Item bar
+    required property real trayAnchor
 
     readonly property Osd.Wrapper osd: osd
     readonly property Notifications.Wrapper notifications: notifications
@@ -94,6 +96,18 @@ Item {
             if (diff < 0)
                 return off + diff;
             return Math.max(off, 0);
+        }
+    }
+
+    // As a direct child this drawer's bounds also define its input region.
+    Loader {
+        x: Math.max(0, Math.min(root.width - width, root.trayAnchor - root.x))
+        active: root.visibilities.trayOverflow
+        focus: root.visibilities.keyboardOwner === "trayOverflow"
+        sourceComponent: Bar.TrayOverflow {
+            availableHeight: root.height
+            availableWidth: root.width
+            onDismissed: root.visibilities.setDrawer("trayOverflow", false, "explicit")
         }
     }
 

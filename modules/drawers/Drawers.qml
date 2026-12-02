@@ -166,6 +166,7 @@ Variants {
 
                         Panels {
                             id: panels
+                            trayAnchor: topBarLoader.item?.trayAnchor ?? 0
 
                             screen: scope.modelData
                             visibilities: visibilities
@@ -188,6 +189,7 @@ Variants {
                     }
 
                     Loader {
+                        id: topBarLoader
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
@@ -213,9 +215,10 @@ Variants {
                 property bool launcher
                 property bool dashboard
                 property bool utilities
+                property bool trayOverflow
                 property string keyboardDrawer: ""
                 property bool changingDrawer: false
-                readonly property var enabledDrawers: ({ launcher: Config.launcher.enabled, session: Config.session.enabled, dashboard: Config.dashboard.enabled, utilities: true })
+                readonly property var enabledDrawers: ({ launcher: Config.launcher.enabled, session: Config.session.enabled, dashboard: Config.dashboard.enabled, utilities: true, trayOverflow: !!topBarLoader.item?.trayAvailable })
                 readonly property string keyboardOwner: DrawerState.keyboardOwner(this, enabledDrawers)
 
                 function setDrawer(drawer: string, open: bool, intent: string): void {
@@ -233,6 +236,7 @@ Variants {
                 onSessionChanged: DrawerState.changed(this, enabledDrawers, "session", Visibilities.claimKeyboard)
                 onDashboardChanged: DrawerState.changed(this, enabledDrawers, "dashboard", Visibilities.claimKeyboard)
                 onUtilitiesChanged: DrawerState.changed(this, enabledDrawers, "utilities", Visibilities.claimKeyboard)
+                onTrayOverflowChanged: DrawerState.changed(this, enabledDrawers, "trayOverflow", Visibilities.claimKeyboard)
                 Component.onDestruction: Visibilities.unload(scope.screenName, this)
 
                 Component.onCompleted: {

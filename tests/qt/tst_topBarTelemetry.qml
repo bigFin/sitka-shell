@@ -32,6 +32,45 @@ TestCase {
         property string request
         function setDrawer(name, open, intent) { request = [name, open, intent].join(":"); launcher = open }
     }
+    function test_optionalRoutes() {
+        const first = createTemporaryObject(bar, testCase, {width: 1440, visibilities: drawer});
+        function key(name) { const k = findChild(first, name); return k && k.visible ? k : null; }
+        compare(Config.bar.showTrayOverflow, false);
+        compare(Config.bar.showQuickSettings, false);
+        Config.bar.showTrayOverflow = true;
+        verify(!key("trayKey"), "empty tray takes no space");
+        SystemTray.items.values = Array.from({length: 30}, (_, i) => ({title:"Item " + i}));
+        verify(key("trayKey") && !key("settingsKey"));
+        Config.bar.showTrayOverflow = false;
+        Config.bar.showQuickSettings = true;
+        verify(!key("trayKey") && key("settingsKey"));
+        key("settingsKey").Accessible.pressAction();
+        compare(drawer.request, "utilities:true:explicit");
+        Config.bar.showTrayOverflow = true;
+        Config.bar.telemetry.showCpu = Config.bar.telemetry.showMemory = true;
+        tryVerify(() => !!key("trayKey") && !!key("settingsKey"));
+        key("trayKey").Accessible.pressAction();
+        compare(drawer.request, "trayOverflow:true:explicit");
+        const strip = first.children.find(child => child.count === 3);
+        let readingsOnly = false;
+        for (let w = 1400; w >= 480; w -= 20) {
+            first.width = w;
+            for (const row of first.children.filter(c => c.forceLayout && c.spacing > 0).reverse()) row.forceLayout();
+            compare(strip.width, 90);
+            const controls = [strip, key("trayKey"), key("settingsKey"), label(first, "CPU —"), label(first, "RAM 75% stale"), label(first, "Mon  12:00")].filter(Boolean);
+            if (!key("trayKey") && !key("settingsKey") && SystemUsage.cpuRefs && SystemUsage.memoryRefs) readingsOnly = true;
+            for (let i = 1; i < controls.length; i++) {
+                const a = controls[i-1], b = controls[i];
+                const right = a.mapToItem(first, a.width, 0).x, left = b.mapToItem(first, 0, 0).x;
+                verify(right <= left, `width ${w}: ${a.objectName || a.text} ends ${right}, ${b.objectName || b.text} starts ${left}`);
+            }
+        }
+        verify(!key("trayKey") && !key("settingsKey"));
+        verify(readingsOnly, "keys yielded before the readings");
+        Config.bar.showTrayOverflow = Config.bar.showQuickSettings = false;
+        Config.bar.telemetry.showCpu = Config.bar.telemetry.showMemory = false;
+        SystemTray.items.values = [];
+    }
     function test_launcherLogo() {
         const first = createTemporaryObject(bar, testCase, {visibilities: drawer});
         const key = first.children.find(child => child.Accessible.name === "Open launcher");
@@ -141,6 +180,15 @@ TestCase {
             first.width = w;
             first.children.find(child => child.forceLayout && child.spacing === 12).forceLayout();
             compare(strip.width, 90);
+            // Adding both keys must not change any existing instrument's caption or position.
+            const instruments = () => first.children.find(c => c.forceLayout && c.spacing === 12).children
+                .filter(c => c.visible && c.width > 0).map(c => [c.item?.text || c.text, c.mapToItem(first, 0, 0).x, c.width]);
+            const without = instruments();
+            SystemTray.items.values = [{}];
+            Config.bar.showQuickSettings = Config.bar.showTrayOverflow = true;
+            compare(instruments(), without);
+            Config.bar.showQuickSettings = Config.bar.showTrayOverflow = false;
+            SystemTray.items.values = [];
             const bat = label(first, "73% −11.7W");
             const weekly = label(first, compact) || label(first, detail);
             if (weekly) {

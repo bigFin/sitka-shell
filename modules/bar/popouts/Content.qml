@@ -89,8 +89,8 @@ Item {
                     id: trayMenuComp
 
                     TrayMenu {
-                        popouts: root.wrapper
-                        trayItem: trayMenu.modelData.menu
+                        onDismissed: root.wrapper.hasCurrent = false
+                        trayItem: trayMenu.modelData?.menu ?? null
                     }
                 }
             }

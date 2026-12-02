@@ -7,6 +7,7 @@ import "../../config"
 import "../../utils/scripts/dashboardData.js" as DashboardData
 import Quickshell
 import Quickshell.Services.UPower
+import Quickshell.Services.SystemTray
 import QtQuick
 import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Controls as Controls
@@ -17,6 +18,8 @@ StyledRect {
     required property ShellScreen screen
     required property PersistentProperties visibilities
     readonly property var workspaces: WorkspaceModel.getWorkspacesForOutput(screen.name)
+    readonly property bool trayAvailable: trayKey.visible
+    readonly property real trayAnchor: keys.x + trayKey.x
 
     enableFillets: false
     color: Colours.tPalette.m3surface
@@ -118,6 +121,40 @@ StyledRect {
             description: qsTr("Workspace %1").arg(modelData.name || label)
             // Niri's CLI takes a name or a one-based *position*, not its internal ID.
             onTriggered: WMService.switchToWorkspace(WMService.isNiri ? (modelData.name || label) : modelData.id)
+        }
+    }
+
+    // Spend only the space left after the complete rail and telemetry. These
+    // keys never participate in sizing the readings or the workspace viewport.
+    Row {
+        id: keys
+        anchors.right: rightGroup.left
+        anchors.rightMargin: 8
+        height: parent.height
+        spacing: 4
+        readonly property real room: rightGroup.room - Math.ceil(rightGroup.requestedWidth) - anchors.rightMargin
+            - (battery.visible ? battery.width + rightGroup.spacing : 0)
+            - (codex.visible ? codex.width + rightGroup.spacing : 0)
+            - (claude.visible ? claude.width + rightGroup.spacing : 0)
+
+        OptionalKey {
+            id: trayKey
+            objectName: "trayKey"
+            label: qsTr("Tray")
+            description: qsTr("Open system tray")
+            selected: !!root.visibilities.trayOverflow
+            visible: Config.bar.showTrayOverflow && SystemTray.items.values.length > 0
+                && keys.room >= width + (settingsKey.visible ? settingsKey.width + keys.spacing : 0)
+            onTriggered: root.visibilities.setDrawer("trayOverflow", !selected, "explicit")
+        }
+        OptionalKey {
+            id: settingsKey
+            objectName: "settingsKey"
+            label: qsTr("Quick Settings")
+            description: qsTr("Quick Settings: sound, WiFi and Bluetooth")
+            selected: !!root.visibilities.utilities
+            visible: Config.bar.showQuickSettings && keys.room >= width
+            onTriggered: root.visibilities.setDrawer("utilities", !selected, "explicit")
         }
     }
 
@@ -271,6 +308,13 @@ StyledRect {
         color: Colours.palette.m3onSurface
         Component.onCompleted: SystemUsage.addRef(domain)
         Component.onDestruction: SystemUsage.removeRef(domain)
+    }
+
+    component OptionalKey: Keycap {
+        height: root.height
+        width: Math.ceil(metrics.advanceWidth(label)) + 16
+        Controls.ToolTip.visible: containsMouse
+        Controls.ToolTip.text: description
     }
 
     component Keycap: MouseArea {

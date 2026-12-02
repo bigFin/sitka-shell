@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const logic = vm.createContext({});
 vm.runInContext(source('utils/scripts/drawerState.js').replace(/^\.pragma library\s*/, ''), logic);
-const enabled = { launcher: true, session: true, dashboard: true, utilities: true };
+const enabled = { launcher: true, session: true, dashboard: true, utilities: true, trayOverflow: true };
 function state() {
     const s = { keyboardDrawer: '', changingDrawer: false };
     // Mirror Drawers.qml's derived property used by the shipped IPC handler.
@@ -80,6 +80,21 @@ test('a Utilities corner click takes keyboard ownership; dismissal releases it',
     s.launcher = true;
     assert.equal(s.utilities, false);
     assert.equal(s.keyboardOwner, 'launcher');
+});
+
+test('tray overflow uses the screen-local drawer owner and yields to Utilities', () => {
+    const a = state(), b = state(), screens = new Map([['A', a], ['B', b]]);
+    const open = (s, name) => logic.setDrawer(s, enabled, name, true, 'explicit', owner => logic.claimKeyboard(screens, owner));
+    open(a, 'dashboard');
+    open(b, 'trayOverflow');
+    assert.equal(b.keyboardOwner, 'trayOverflow');
+    assert.equal(a.keyboardOwner, '');
+    assert.equal(a.dashboard, true);
+    open(b, 'utilities');
+    assert.equal(b.trayOverflow, false);
+    assert.equal(b.keyboardOwner, 'utilities');
+    b.utilities = false;
+    assert.equal(b.keyboardOwner, '');
 });
 
 test('disabled panels neither open nor retain exclusive focus', () => {

@@ -12,11 +12,11 @@ import QtQuick.Controls
 StackView {
     id: root
 
-    required property Item popouts
+    signal dismissed()
     required property QsMenuHandle trayItem
 
-    implicitWidth: currentItem.implicitWidth
-    implicitHeight: currentItem.implicitHeight
+    implicitWidth: currentItem?.implicitWidth ?? 0
+    implicitHeight: currentItem?.implicitHeight ?? 0
 
     initialItem: SubMenu {
         handle: root.trayItem
@@ -30,7 +30,7 @@ StackView {
     HyprlandFocusGrab {
         active: WMDetector.isHyprland
         windows: [QsWindow.window]
-        onCleared: root.popouts.hasCurrent = false
+        onCleared: root.dismissed()
     }
 
     component NoAnim: Transition {
@@ -117,7 +117,7 @@ StackView {
                                     }));
                                 else {
                                     entry.triggered();
-                                    root.popouts.hasCurrent = false;
+                                    root.dismissed();
                                 }
                             }
                         }

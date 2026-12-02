@@ -3,6 +3,8 @@ import Quickshell.Io
 JsonObject {
     // Legacy options (for backwards compatibility)
     property string layout: "sidebar"  // "sidebar" | "top"; only "top" replaces the rail
+    property bool showTrayOverflow: false // Top layout only; hidden when the tray is empty.
+    property bool showQuickSettings: false // Top layout only; opens Utilities on this screen.
     property bool persistent: false  // Bar starts hidden by default (use corner trigger to show)
     property bool showOnHover: false  // Deprecated: use revealMode instead
     property int dragThreshold: 20

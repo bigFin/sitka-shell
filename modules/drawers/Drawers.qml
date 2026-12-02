@@ -42,6 +42,10 @@ Variants {
             WlrLayershell.exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: visibilities.keyboardOwner !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+            // A keyboard handoff can leave the old drawer visually unchanged.
+            // Schedule a frame on this surface to apply its pending layer state.
+            WlrLayershell.onKeyboardFocusChanged: win.contentItem.Window.window?.update()
+
             mask: Region {
                 x: panels.x
                 y: panels.y

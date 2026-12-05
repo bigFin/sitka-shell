@@ -23,6 +23,9 @@ Item {
     required property real availableHeight
     function scrollUsage(key: int): bool { return usage.item?.scrollKey(key) ?? false; }
     signal pinRequested()
+    signal dismissRequested()
+    readonly property int dashboardActionSize: Config.appearance.font.size.normal + 5
+    readonly property int dashboardIconSize: Config.appearance.font.size.normal
     // Keep the drag grip off the footer controls.
     readonly property real windowActionsInset: viewWrapper.anchors.margins + styledRadialButton.Layout.rightMargin + windowActions.width
     readonly property real nonAnimWidth: view.implicitWidth + viewWrapper.anchors.margins * 2
@@ -188,7 +191,11 @@ Item {
 
                 WindowDecorations {
                     id: windowActions
-                    maximizeReplacement: root.expanded && Config.bar.layout === "top" ? dashboardPin : null
+                    outlined: Config.bar.layout === "top"
+                    maximizeReplacement: outlined ? dashboardPin : null
+                    closeReplacement: outlined ? dashboardDismiss : null
+                    implicitSize: outlined ? root.dashboardActionSize : Config.appearance.font.size.normal
+                    iconSize: outlined ? root.dashboardIconSize : Config.appearance.font.size.small
                 }
             }
         }
@@ -197,38 +204,57 @@ Item {
     Component {
         id: dashboardPin
 
-        Controls.Button {
-            id: pin
-
-            padding: 0
-            implicitWidth: Config.appearance.font.size.normal
-            implicitHeight: implicitWidth
-            hoverEnabled: true
-            focusPolicy: Qt.StrongFocus
-            Accessible.name: qsTr("Keep dashboard open")
+        DashboardAction {
+            enabled: root.expanded
+            label: qsTr("Keep dashboard open")
+            glyph: "push_pin"
             checkable: true
             checked: root.pinned
-            Controls.ToolTip.text: qsTr("Keep dashboard open")
-            Controls.ToolTip.delay: 400
-            Controls.ToolTip.visible: hovered
             onClicked: root.pinRequested()
+        }
+    }
 
-            contentItem: Item {
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    text: "push_pin"
-                    font.pointSize: Config.appearance.font.size.small
-                    color: root.pinned ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
-                    opacity: root.pinned || pin.hovered || pin.visualFocus ? 1 : 0
-                }
-            }
+    Component {
+        id: dashboardDismiss
 
-            background: StyledRect {
-                radius: Config.appearance.rounding.normal
-                color: root.pinned ? Colours.interactionInk : Colours.palette.m3secondaryContainer
-                border.width: pin.visualFocus ? 1 : 0
-                border.color: root.pinned ? Colours.palette.m3onPrimary : Colours.interactionInk
+        DashboardAction {
+            enabled: root.expanded || (root.visibilities.dashboard && !root.passiveTopFlash)
+            label: qsTr("Hide dashboard")
+            glyph: "close"
+            onClicked: root.dismissRequested()
+        }
+    }
+
+    component DashboardAction: Controls.Button {
+        id: action
+        required property string label
+        required property string glyph
+
+        padding: 0
+        implicitWidth: root.dashboardActionSize
+        implicitHeight: implicitWidth
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        Accessible.name: label
+        Controls.ToolTip.text: label
+        Controls.ToolTip.delay: 400
+        Controls.ToolTip.visible: hovered
+
+        contentItem: Item {
+            MaterialIcon {
+                anchors.centerIn: parent
+                text: action.glyph
+                font.pointSize: root.dashboardIconSize
+                color: action.checked ? Colours.palette.m3surface : action.enabled ? Colours.palette.m3onSurface : Colours.palette.m3outline
             }
+        }
+
+        background: StyledRect {
+            enableFillets: false
+            radius: Config.appearance.rounding.normal
+            color: action.checked ? Colours.interactionInk : Colours.palette.m3surfaceContainerLow
+            border.width: 1
+            border.color: (action.checked || action.visualFocus || action.hovered) ? Colours.interactionInk : Colours.palette.m3outlineVariant
         }
     }
 

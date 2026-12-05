@@ -304,6 +304,7 @@ Item {
             passiveTopFlash: root.passiveTopFlash
             pinned: root.pinned
             onPinRequested: root.togglePin()
+            onDismissRequested: root.setPointerOpen(false)
             PullHandle {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left

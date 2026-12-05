@@ -60,13 +60,35 @@ test('a pinned dashboard returns expanded only on its own reattached output, wit
     assert.equal(h.attach('A').visibilities.dashboard, false);
 });
 
-test('expanded top dashboard puts a named, focusable pin in the maximize slot only', () => {
+test('top dashboard keeps a named pin in the maximize slot, enabled only while expanded', () => {
     const footer = source('modules/dashboard/Content.qml');
     const controls = source('components/widgets/WindowDecorations.qml');
-    assert.match(footer, /maximizeReplacement: root\.expanded && Config\.bar\.layout === "top" \? dashboardPin : null/);
-    assert.match(footer, /Accessible\.name:.*Keep dashboard open/);
+    assert.match(footer, /outlined: Config\.bar\.layout === "top"\s+maximizeReplacement: outlined \? dashboardPin : null/);
+    assert.match(footer, /enabled: root\.expanded\s+label:.*Keep dashboard open/);
+    assert.match(footer, /Accessible\.name: label/);
     assert.match(footer, /focusPolicy: Qt\.StrongFocus/);
     assert.match(footer, /checkable: true\s+checked: root\.pinned/);
     assert.match(footer, /onClicked: root\.pinRequested\(\)/);
     assert.match(controls, /sourceComponent: root\.maximizeReplacement \?\? maximizeButton/);
+});
+
+test('dismissing the top dashboard clears its pin without changing another output', () => {
+    const footer = source('modules/dashboard/Content.qml');
+    const controls = source('components/widgets/WindowDecorations.qml');
+    assert.match(footer, /closeReplacement: outlined \? dashboardDismiss : null/);
+    assert.match(controls, /sourceComponent: root\.closeReplacement \?\? closeButton/);
+    assert.match(footer, /label:.*Hide dashboard.*\s+glyph: "close"\s+onClicked: root\.dismissRequested\(\)/);
+    assert.match(wrapper, /onDismissRequested: root\.setPointerOpen\(false\)/);
+    const h = harness();
+    const a = h.attach('A'), b = h.attach('B');
+    a.setPointerOpen(true);
+    a.togglePin();
+    b.visibilities.setDrawer('launcher', true, 'explicit');
+    a.setPointerOpen(false);
+    assert.equal(a.visibilities.dashboard, false);
+    assert.equal(a.expanded, false);
+    assert.equal(a.pinned, false);
+    assert.equal(b.visibilities.keyboardOwner, 'launcher');
+    h.detach('A');
+    assert.equal(h.attach('A').visibilities.dashboard, false);
 });

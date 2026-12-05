@@ -3,11 +3,21 @@
 Sitka Shell is a Niri-first desktop shell built with
 [Quickshell](https://github.com/quickshell/quickshell).
 
-![Sitka Shell desktop](assets/left-bar.png)
+![Osaka Jade’s top bar and Usage dashboard over a foggy forest, showing weekly and five-hour balances](docs/images/osaka-jade-usage.webp)
+
+The [Osaka Jade Transparent preset](config/presets/osaka-jade-transparent.json)
+puts the bar at the top. The Usage dashboard above shows sample readings, not a
+connected account. Below, typing `field` in the launcher finds three demo apps;
+Field Notes is selected.
+
+![Launcher search for “field” with Field Notes selected between Field Atlas and Field Recorder](docs/images/osaka-jade-launcher.webp)
+
+Wallpaper in both screenshots: [*Foggy forest hillside*](https://commons.wikimedia.org/wiki/File:Foggy_forest_hillside.jpg)
+by Mar Mkrtchyan, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Features
 
-- Left-side bar with workspaces, tray, coding-agent quotas, status, clock, and configurable entries
+- Left or top bar with workspaces, tray, coding-agent quotas, status, clock, and configurable entries
 - Launcher with application, command, calculator, and wallpaper search
 - Dashboard, control center, notifications, OSDs, session menu, and lock screen
 - Niri window/workspace models with measured state and polling diagnostics
@@ -185,7 +195,8 @@ Useful environment overrides:
 ### Themes and transparency
 
 Built-in themes are `EverforestDark`, `EverforestLight`, `RosePine`, `HighTest`,
-`Observatory`, `SunWorkstation`, and `SunGraphite`. [Observatory](docs/observatory.md)
+`Observatory`, `SunWorkstation`, `SunGraphite`, `LichenSlate`, `IrisInk`, and
+`OsakaJade`. [Observatory](docs/observatory.md)
 pairs warm instrument colors with an original static orbital-chart wallpaper.
 
 The Sun workstation presets share opaque beveled drawers, ordered dither, and short

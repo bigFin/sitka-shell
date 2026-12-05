@@ -91,7 +91,9 @@ ShellRoot {
                 }
                 Colours.themeOverride = "OsakaJade";
                 check(Qt.colorEqual(details.lowText, "#FF8B48"), "Jade low quota must use copper");
-                check(Qt.colorEqual(Colours.interactionInk, "#D5BB84") && Qt.colorEqual(Colours.palette.m3primary, "#8CD3CB"), "Jade interaction must not recolor healthy readouts");
+                check(Qt.colorEqual(Colours.interactionInk, "#D5BB84") && Qt.colorEqual(Colours.palette.m3primary, "#8AB994"), "Jade brass controls and fern readouts");
+                check(Qt.colorEqual(Colours.palette.m3secondary, "#A2AF87") && Qt.colorEqual(Colours.palette.m3secondaryContainer, "#384630"), "Jade lichen trim and track");
+                check(Qt.colorEqual(Colours.palette.info, "#ACD4CF") && Qt.colorEqual(Colours.palette.success, "#63B07A"), "diagnostics are independent of secondary UI ink");
                 check(Qt.colorEqual(Colours.palette.warning, "#E5C736") && Qt.colorEqual(Colours.palette.m3error, "#DB9F9C"), "Jade system warning or failure changed");
                 Colours.themeOverride = "";
                 check(Qt.colorEqual(Colours.interactionInk, Colours.palette.m3primary), "Graphite interaction changed on return");

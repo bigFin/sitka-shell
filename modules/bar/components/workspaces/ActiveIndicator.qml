@@ -54,7 +54,7 @@ StyledRect {
     y: offset + mask.y
     implicitHeight: size
     radius: Config.appearance.rounding.small
-    color: Qt.alpha(Colours.palette.m3primary, 0.95)
+    color: Qt.alpha(Colours.interactionInk, 0.95)
 
     anchors {
         left: parent.left

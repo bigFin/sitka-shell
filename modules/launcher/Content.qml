@@ -53,7 +53,7 @@ Item {
         enableFillets: !Colours.instrumentTop && Config.appearance.enableFilletEffects
         color: Colours.instrumentTop ? Colours.palette.m3surfaceContainerLowest : Colours.tPalette.m3surfaceContainer
         border.width: Colours.instrumentTop ? 1 : 0
-        border.color: search.activeFocus ? Colours.instrumentLip : Colours.palette.m3outlineVariant
+        border.color: !search.activeFocus ? Colours.palette.m3outlineVariant : Colours.jade ? Colours.interactionInk : Colours.instrumentLip
         radius: Colours.instrumentTop ? 2 : Config.appearance.rounding.small
 
         anchors.left: parent.left

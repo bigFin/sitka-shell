@@ -449,7 +449,8 @@ StyledRect {
                 width: counter.artwork
                 remainingPercent: counter.remaining
                 ink: Colours.palette.m3onSurface
-                sweepInk: remainingPercent >= 0 && remainingPercent <= 10 ? Colours.quotaWarning : ink
+                sweepInk: remainingPercent >= 0 && remainingPercent <= 10 ? Colours.quotaWarning
+                    : remainingPercent > 10 && Colours.jade ? Colours.palette.m3primary : ink
             }
             Component.onCompleted: slot.isCodex ? AgentUsage.addCodexView() : AgentUsage.addClaudeView()
             Component.onDestruction: slot.isCodex ? AgentUsage.removeCodexView() : AgentUsage.removeClaudeView()

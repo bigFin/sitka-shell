@@ -65,6 +65,7 @@ Column {
             gap: 1
             remaining: rail.remaining
             ink: Colours.palette.m3primary
+            wellInk: Colours.jade ? Colours.palette.m3secondaryContainer : Qt.alpha(ink, 0.24)
             warningInk: Colours.quotaWarning
         }
     }
@@ -136,7 +137,8 @@ Column {
                             text: row.value
                             font.pointSize: Config.appearance.font.size.small
                             font.weight: Font.DemiBold
-                            color: row.current && row.modelData.quota.usedPercent >= 90 ? root.lowText : Colours.palette.m3onSurface
+                            color: !row.current ? Colours.palette.m3onSurface : row.modelData.quota.usedPercent >= 90 ? root.lowText
+                                : Colours.jade ? Colours.palette.m3primary : Colours.palette.m3onSurface
                             Accessible.ignored: true
                         }
                         Caption {

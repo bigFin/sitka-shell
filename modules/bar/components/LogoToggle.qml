@@ -37,7 +37,7 @@ Item {
         implicitHeight: Config.bar.sizes.innerWidth * 0.6
 
         // Visual feedback for pinned state
-        colorOverride: visibilities.barPinned ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+        colorOverride: visibilities.barPinned ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
         brightnessOverride: visibilities.barPinned ? 0.5 : 0.3
         
         // Subtle scale change when unpinned

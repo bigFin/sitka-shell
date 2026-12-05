@@ -33,7 +33,7 @@ Item {
         text: "push_pin"
         rotation: visibilities.barPinned ? 0 : 45
 
-        color: visibilities.barPinned ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+        color: visibilities.barPinned ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
         font.pointSize: Config.appearance.font.size.normal
         
         Behavior on rotation {

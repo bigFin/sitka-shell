@@ -49,6 +49,8 @@ RowLayout {
 
         value1: Math.min(1, SystemUsage.gpuTemp / 90)
         value2: SystemUsage.gpuPerc
+        fg1: Colours.jade ? Colours.palette.m3secondary : Colours.palette.m3primary
+        fg2: Colours.jade ? Colours.palette.m3primary : Colours.palette.m3secondary
 
         label1: root.displayTemp(SystemUsage.gpuTemp)
         label2: `${Math.round(SystemUsage.gpuPerc * 100)}%`
@@ -67,6 +69,8 @@ RowLayout {
 
         value1: Math.min(1, SystemUsage.cpuTemp / 90)
         value2: SystemUsage.cpuPerc
+        fg1: Colours.jade ? Colours.palette.m3secondary : Colours.palette.m3primary
+        fg2: Colours.jade ? Colours.palette.m3primary : Colours.palette.m3secondary
 
         label1: root.displayTemp(SystemUsage.cpuTemp)
         label2: `${Math.round(SystemUsage.cpuPerc * 100)}%`

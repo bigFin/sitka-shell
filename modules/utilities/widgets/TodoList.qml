@@ -126,7 +126,7 @@ ColumnLayout {
                 verticalAlignment: TextInput.AlignVCenter
 
                 color: Colours.palette.m3onSurface
-                selectionColor: Colours.palette.m3primary
+                selectionColor: Colours.interactionInk
                 selectedTextColor: Colours.palette.m3onPrimary
                 font.family: Config.appearance.font.family.sans
                 font.pointSize: Config.appearance.font.size.small
@@ -247,7 +247,7 @@ ColumnLayout {
                 implicitHeight: 20
                 radius: Config.appearance.rounding.small
                 color: item.completed
-                    ? Colours.palette.m3primary
+                    ? Colours.interactionInk
                     : "transparent"
                 border.width: item.completed ? 0 : 2
                 border.color: Colours.palette.m3outline

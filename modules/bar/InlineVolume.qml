@@ -77,7 +77,7 @@ Item {
             width: slider.availableWidth - slider.handle.width
             height: 3
             radius: 1
-            color: root.ready ? Colours.palette.m3outline : "transparent"
+            color: !root.ready ? "transparent" : Colours.jade ? Colours.palette.m3secondaryContainer : Colours.palette.m3outline
             Rectangle {
                 width: root.ready ? parent.width * slider.fill : 0
                 height: parent.height

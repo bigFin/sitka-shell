@@ -343,7 +343,7 @@ ColumnLayout {
                                     return Colours.palette.error;
                                 if (usage > 0.7)
                                     return Colours.palette.warning;
-                                return Colours.palette.m3tertiary;
+                                return Colours.jade ? Colours.palette.m3primary : Colours.palette.m3tertiary;
                             }
                             backgroundColor: Colours.tPalette.m3surfaceContainerHigh
                             animationDuration: Config.appearance.anim.durations.normal

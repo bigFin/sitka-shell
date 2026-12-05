@@ -188,9 +188,9 @@ Item {
                     background: StyledRect {
                         implicitWidth: 80; implicitHeight: 26
                         radius: Config.appearance.rounding.small
-                        color: root.pinned ? Colours.palette.m3primary : Colours.tPalette.m3surfaceContainerHigh
+                        color: root.pinned ? Colours.interactionInk : Colours.tPalette.m3surfaceContainerHigh
                         border.width: pin.visualFocus || pin.hovered ? 1 : 0
-                        border.color: Colours.palette.m3outline
+                        border.color: Colours.jade ? (root.pinned ? Colours.palette.m3onPrimary : Colours.interactionInk) : Colours.palette.m3outline
                     }
                     Accessible.name: root.pinned ? qsTr("Unpin dashboard") : qsTr("Pin dashboard on this screen")
                     Accessible.checkable: true

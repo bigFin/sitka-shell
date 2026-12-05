@@ -15,7 +15,7 @@ Switch {
 
     indicator: StyledRect {
         radius: Config.appearance.rounding.full
-        color: root.checked ? Colours.palette.m3primary : Colours.tPalette.m3surfaceContainerHighest
+        color: root.checked ? Colours.interactionInk : Colours.tPalette.m3surfaceContainerHighest
 
         implicitWidth: implicitHeight * 1.7
         implicitHeight: Config.appearance.font.size.normal + Config.appearance.padding.smaller * 2
@@ -35,7 +35,7 @@ Switch {
                 anchors.fill: parent
                 radius: parent.radius
 
-                color: root.checked ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                color: root.checked ? Colours.interactionInk : Colours.palette.m3onSurface
                 opacity: root.pressed ? 0.1 : root.hovered ? 0.08 : 0
 
                 Behavior on opacity {
@@ -89,7 +89,7 @@ Switch {
 
                 ShapePath {
                     strokeWidth: Config.appearance.font.size.larger * 0.15
-                    strokeColor: root.checked ? Colours.palette.m3primary : Colours.tPalette.m3surfaceContainerHighest
+                    strokeColor: root.checked ? Colours.interactionInk : Colours.tPalette.m3surfaceContainerHighest
                     fillColor: "transparent"
                     capStyle: Config.appearance.rounding.scale === 0 ? ShapePath.SquareCap : ShapePath.RoundCap
 

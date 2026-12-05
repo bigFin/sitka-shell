@@ -120,7 +120,7 @@ PanelWindow {
             x: root.triggerSize * 0.55
             y: root.triggerSize * 0.55
             text: "tune"
-            color: root.isHovered ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+            color: root.isHovered ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
             font.pointSize: Config.appearance.font.size.normal
 
             Behavior on color {

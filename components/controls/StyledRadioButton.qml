@@ -16,13 +16,13 @@ RadioButton {
         implicitHeight: 20
         radius: Config.appearance.rounding.full
         color: "transparent"
-        border.color: root.checked ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+        border.color: root.checked ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
         border.width: 2
         anchors.verticalCenter: parent.verticalCenter
 
         StateLayer {
             anchors.margins: -Config.appearance.padding.smaller
-            color: root.checked ? Colours.palette.m3onSurface : Colours.palette.m3primary
+            color: root.checked ? Colours.palette.m3onSurface : Colours.interactionInk
             z: -1
 
             function onClicked(): void {
@@ -36,7 +36,7 @@ RadioButton {
             implicitHeight: 8
 
             radius: Config.appearance.rounding.full
-            color: root.checked ? Colours.palette.m3primary : "transparent"
+            color: root.checked ? Colours.interactionInk : "transparent"
         }
 
         Behavior on border.color {

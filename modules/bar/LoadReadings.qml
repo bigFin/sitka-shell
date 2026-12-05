@@ -69,7 +69,7 @@ Row {
             width: parent.width
             height: 2
             visible: reading.known && !reading.sample.stale
-            color: Colours.palette.m3outline
+            color: Colours.jade ? Colours.palette.m3secondaryContainer : Colours.palette.m3outline
             Rectangle {
                 width: reading.fraction > 0 ? Math.max(1, Math.round(parent.width * reading.fraction)) : 0
                 height: parent.height

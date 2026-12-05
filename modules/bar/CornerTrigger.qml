@@ -167,7 +167,7 @@ PanelWindow {
             y: root.triggerSize * 0.65 - height / 2
             implicitWidth: root.triggerSize * root.logoScale
             implicitHeight: root.triggerSize * root.logoScale
-            colorOverride: root.isHovered ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+            colorOverride: root.isHovered ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
             brightnessOverride: root.isHovered ? 0.6 : 0.4
 
             Behavior on colorOverride {

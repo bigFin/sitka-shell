@@ -28,5 +28,6 @@ QuotaIcon {
     slots: width >= 70 ? 10 : 5
     gap: width >= 42 ? 2 : 1
     ink: selected ? Colours.palette.m3onPrimary : Colours.palette.m3primary
+    wellInk: Colours.jade && !selected ? Colours.palette.m3secondaryContainer : Qt.alpha(ink, 0.24)
     warningInk: selected ? ink : Colours.quotaWarning
 }

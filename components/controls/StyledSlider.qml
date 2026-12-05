@@ -20,7 +20,7 @@ Slider {
             }
             Rectangle {
                 width: parent.width; height: 3; y: Math.floor(parent.height / 2) - 1
-                color: Colours.palette.m3outlineVariant
+                color: Colours.jade ? Colours.palette.m3secondaryContainer : Colours.palette.m3outlineVariant
                 Rectangle {
                     x: root.mirrored ? parent.width - width : 0
                     width: root.position * parent.width; height: parent.height

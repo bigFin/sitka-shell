@@ -1,7 +1,7 @@
 import QtQuick
 
-// From Omarchy's Osaka Jade colors.toml. Use brighter companion inks for small
-// printed legends on glass. Readout ink stays jade; controls use brass.
+// Osaka's glass case and printed legends, with fern signal and lichen trim.
+// Interaction brass, low quota and diagnostics have independent roles.
 CeramicGlazePalette {
     m3surface: "#111c18"
     m3surfaceContainerLowest: "#090f0d"
@@ -11,13 +11,13 @@ CeramicGlazePalette {
     m3surfaceContainerHighest: "#53685B"
     m3onSurface: "#D6D5BC"
     m3onSurfaceVariant: "#C1C497"
-    m3outline: "#81B8A8"
-    m3outlineVariant: "#509475"
-    m3primary: "#8CD3CB"
+    m3outline: m3secondary
+    m3outlineVariant: "#76846B"
+    m3primary: "#8AB994"
     m3onPrimary: m3surfaceContainerLowest
     m3primaryContainer: "#23372B"
-    m3secondary: "#ACD4CF"
-    m3secondaryContainer: "#32473B"
+    m3secondary: "#A2AF87"
+    m3secondaryContainer: "#384630"
     m3tertiary: "#C1C497"
     m3onTertiary: m3surfaceContainerLowest
     m3tertiaryContainer: "#513925"
@@ -29,7 +29,8 @@ CeramicGlazePalette {
     m3onErrorContainer: "#F7E8B2"
     success: "#63b07a"
     warning: "#E5C736"
-    info: m3secondary
+    // Informational badges, terminal ANSI and external icon colors are not UI trim.
+    info: "#ACD4CF"
     rosewater: m3error
     flamingo: m3error
     pink: "#D2689C"
@@ -44,15 +45,15 @@ CeramicGlazePalette {
     term1: "#FF5345"
     term2: "#549e6a"
     term3: "#459451"
-    term4: m3outlineVariant
+    term4: "#509475"
     term5: pink
     term7: m3tertiary
     term8: m3surfaceContainerHighest
     term9: m3error
     term10: success
     term11: warning
-    term12: m3secondary
+    term12: info
     term13: mauve
-    term14: m3primary
+    term14: "#8CD3CB"
     term15: m3onTertiaryContainer
 }

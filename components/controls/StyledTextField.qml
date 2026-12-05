@@ -20,6 +20,9 @@ TextField {
 
     background: null
 
+    Binding { target: root; property: "selectionColor"; when: Colours.jade; value: Colours.interactionInk }
+    Binding { target: root; property: "selectedTextColor"; when: Colours.jade; value: Colours.palette.m3onPrimary }
+
     cursorDelegate: StyledRect {
         id: cursor
         dithered: false
@@ -27,7 +30,7 @@ TextField {
         property bool disableBlink
 
         implicitWidth: 2
-        color: Colours.palette.m3primary
+        color: Colours.interactionInk
         radius: Config.appearance.rounding.normal
 
         Connections {

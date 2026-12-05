@@ -88,7 +88,7 @@ Item {
                 width: parent.width; height: 2; anchors.bottom: parent.bottom
                 visible: caption.percentLeft >= 0
                 // Keep the used span below both signal inks even on the hover face.
-                color: Qt.alpha(root.ink, 0.14)
+                color: Colours.jade && !root.selected ? Colours.palette.m3secondaryContainer : Qt.alpha(root.ink, 0.14)
                 Rectangle {
                     id: charge
                     height: parent.height

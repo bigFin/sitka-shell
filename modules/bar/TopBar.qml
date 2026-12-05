@@ -65,9 +65,9 @@ StyledRect {
     color: Colours.tPalette.m3surface
     ditherRelief: 0.35
 
-    // Only outline the exposed edge; the docked dashboard shares the bar's face.
+    // Osaka leaves the material edge bare; other finishes keep their contact rule.
     property point dockEdges: Qt.point(width, width)
-    readonly property color exposedEdge: Colours.instrumentTop ? Colours.instrumentLip : Colours.palette.m3outline
+    readonly property color exposedEdge: Colours.jade ? "transparent" : Colours.instrumentTop ? Colours.instrumentLip : Colours.palette.m3outline
     Rectangle {
         anchors.bottom: parent.bottom
         width: Math.max(0, Math.min(root.width, root.dockEdges.x))

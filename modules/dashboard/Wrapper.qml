@@ -286,6 +286,7 @@ Item {
             visibilities: root.visibilities
             state: root.state
             expanded: root.expanded
+            passiveTopFlash: root.passiveTopFlash
             pinned: root.pinned
             onPinRequested: root.togglePin()
             PullHandle {

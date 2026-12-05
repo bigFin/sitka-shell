@@ -34,6 +34,7 @@ Item {
         enableFillets: Config.appearance.enableFilletEffects && !(Colours.jade && instrumentBed)
         dithered: !instrumentBed
         raisedTrim: !instrumentBed
+        showLip: !(Colours.jade && root.wrapper.passiveTopFlash)
         bottomLeftFillet: !instrumentBed
         bottomRightFillet: !instrumentBed
         dockOverhang: topButtressesVisible ? root.shoulderSize : (enableFillets && filletStyle >= 0 ? -effectiveFilletSize : 0)
@@ -51,8 +52,7 @@ Item {
     }
     
     // The ordinary plate overlaps its centre fills over a full-silhouette
-    // shadow. Glass needs one coat of the bar material, with ink only on the
-    // exposed edge. The animated shoulders and contact gap remain shared.
+    // shadow. The glass nameplate is one unoutlined coat of the bar material.
     Loader {
         anchors.fill: parent
         active: root.glassFlash && root.visible
@@ -69,16 +69,6 @@ Item {
                 PathLine { x: 0; y: root.height - root.flashCut }
                 PathLine { x: 0; y: root.shoulderSize }
                 PathLine { x: -root.shoulderSize; y: 0 }
-            }
-            ShapePath {
-                fillColor: "transparent"
-                strokeColor: Qt.alpha(Colours.instrumentLip, mainRect.trimProgress)
-                strokeWidth: 1
-                capStyle: ShapePath.FlatCap
-                startX: 0.5; startY: root.height - root.flashCut
-                PathLine { x: root.flashCut; y: root.height - 0.5 }
-                PathLine { x: root.width - root.flashCut; y: root.height - 0.5 }
-                PathLine { x: root.width - 0.5; y: root.height - root.flashCut }
             }
         }
     }

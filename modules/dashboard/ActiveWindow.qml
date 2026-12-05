@@ -9,8 +9,9 @@ import QtQuick
 Item {
     id: root
 
-    property color classColour: Colours.palette.m3primary
-    property color titleColour: Colours.palette.m3secondary
+    property bool paperInk: false
+    property color classColour: paperInk ? Colours.palette.m3onSurface : Colours.palette.m3primary
+    property color titleColour: paperInk ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3secondary
     readonly property Item child: child
 
     // The width available for text (excluding icon and spacing)

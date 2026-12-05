@@ -21,6 +21,7 @@ StyledRect {
     property real trimRevealHeight: 0
     readonly property real trimProgress: trimRevealHeight > 6 ? Math.min(1, Math.max(0, (height - 6) / (trimRevealHeight - 6))) : (height >= 20 ? 1 : 0)
     property bool raisedTrim: true
+    property bool showLip: true // Independent of the exterior cast.
     readonly property bool trimVisible: Colours.sunMaterial && visible && raisedTrim && width >= 100 && trimProgress > 0
 
     color: Colours.tPalette.m3surface
@@ -66,7 +67,7 @@ StyledRect {
     Loader {
         anchors.fill: parent
         z: 1
-        active: root.trimVisible
+        active: root.trimVisible && root.showLip
 
         sourceComponent: Shape {
             id: lip

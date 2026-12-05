@@ -16,6 +16,7 @@ Item {
     required property PersistentProperties visibilities
     required property PersistentProperties state
     required property bool expanded
+    required property bool passiveTopFlash
     required property bool pinned
     required property int usageTab
     required property real availableWidth
@@ -201,6 +202,7 @@ Item {
                 ActiveWindow {
                     //TODO Add a way to mitigate overflow, I implemented a solution in dashboard/ActiveWindow but it's meh.
                     id: activeWindow
+                    paperInk: Colours.jade && root.passiveTopFlash
                     Layout.fillWidth: true
                 }
 

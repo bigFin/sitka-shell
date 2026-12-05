@@ -307,10 +307,39 @@ buckets are opt-in:
 }
 ```
 
-Sitka does not collect Antigravity quota. To check it, enter
-[`/usage`](https://antigravity.google/docs/cli/commands/usage/) in an interactive
-Antigravity CLI session. An old `services.agentUsage.showAntigravity` setting
-is ignored and can be removed.
+**Optional: Antigravity Gemini weekly.** Sitka never starts Antigravity or queries
+its quota. You can publish the weekly balance that an already-running interactive
+CLI sends to its [status-line command](https://antigravity.google/docs/cli/statusline).
+Nothing is configured automatically; the old `showAntigravity` setting is ignored.
+
+1. If you have **no active custom status-line command**, merge this block into
+   `~/.gemini/antigravity-cli/settings.json`. Use the installed absolute path
+   from `command -v sitka-antigravity-statusline` (or the executable in the
+   source tree's `scripts/`). `stack_with_default` keeps the built-in line;
+   the helper itself prints nothing. If you already have an active custom
+   command, **do not replace it or pipe its output**: leave setup pending until
+   you can verify a wrapper passes its original stdin, stdout and exit status
+   unchanged. The CLI offers one command, not a list of hooks.
+
+   ```json
+   { "statusLine": { "type": "command", "command": "/absolute/path/to/sitka-antigravity-statusline", "stack_with_default": true } }
+   ```
+
+2. Set `services.agentUsage.showAntigravityStatusLine` to `true` in Sitka's
+   `shell.json`. Open **Usage**, or enable `bar.showQuota` in the top layout.
+   `bar.quotaDisplay: "side-by-side"` shows a named track when there is room.
+   **Unavailable** means no valid observation; **0% left** is a reported zero.
+   A sample becomes **Stale** after two minutes or at reset, whichever comes
+   first. It no longer contributes to the aggregate. Refresh does not run
+   Antigravity; a newer interactive status-line event is needed.
+
+The helper accepts at most 64 KiB on stdin. It writes only the remaining
+fraction, reset time and local observation time to a mode-0600 file,
+`$XDG_RUNTIME_DIR/sitka-antigravity-weekly.json`. It does not retain raw input,
+credentials, account or session details. A missing/invalid weekly bucket clears
+the sample. Multiple interactive sessions of the same OS user share the last
+publication; this is not an account-specific history. To stop, remove/disable
+the custom command, turn the Sitka setting off and delete the file if desired.
 
 The dashboard profile image is read from `~/.face`. Wallpapers default to
 `~/Pictures/Wallpapers`.

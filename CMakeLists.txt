@@ -60,9 +60,12 @@ if("plugin" IN_LIST ENABLE_MODULES)
 endif()
 
 if("shell" IN_LIST ENABLE_MODULES)
-    foreach(dir assets components modules services utils scripts)
+    foreach(dir assets components modules services utils)
         install(DIRECTORY ${dir} DESTINATION "${INSTALL_QSCONFDIR}")
     endforeach()
+    install(DIRECTORY scripts DESTINATION "${INSTALL_QSCONFDIR}"
+        PATTERN "sitka-antigravity-statusline" PERMISSIONS
+            OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
     install(
         DIRECTORY config
         DESTINATION "${INSTALL_QSCONFDIR}"

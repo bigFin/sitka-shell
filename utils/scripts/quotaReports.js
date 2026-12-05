@@ -2,6 +2,7 @@
 function scope(row) {
     const q = row.quota;
     if (row.provider === "claude") return qsTr("Claude");
+    if (row.provider === "antigravity") return qsTr("Antigravity · Gemini");
     return q && q.id !== "codex-codex" ? qsTr("Codex · %1").arg(q.name) : qsTr("Codex");
 }
 
@@ -35,7 +36,7 @@ function groups(ordinary, settings, service) {
         group.rows.push(row);
     }
     const rank = row => row.fiveHour ? 0 : row.weekly ? 1 : 2;
-    const order = ["codex", "claude"];
+    const order = ["codex", "claude", "antigravity"];
     for (const group of groups) group.rows.sort((a,b) => rank(a) - rank(b));
     return groups.sort((a,b) => order.indexOf(a.provider) - order.indexOf(b.provider));
 }

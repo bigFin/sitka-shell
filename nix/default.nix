@@ -16,6 +16,7 @@
   fftw,
   bash,
   coreutils,
+  python3,
   util-linux,
   hyprland ? null,
   material-symbols,
@@ -139,6 +140,8 @@ in
     dontStrip = debug;
 
     prePatch = ''
+      substituteInPlace scripts/sitka-antigravity-statusline \
+        --replace-fail '/usr/bin/env -S python3 -IS' '${python3}/bin/python3 -IS'
       # Only patch PAM path if we are on a NixOS-like system or it exists
       if grep -q "pam_fprintd.so" assets/pam.d/fprint; then
         if [ -f /run/current-system/sw/lib/security/pam_fprintd.so ]; then
@@ -166,6 +169,7 @@ in
         --add-flags "ipc"
 
       mkdir -p $out/lib
+      ln -s "$out/share/sitka-shell/scripts/sitka-antigravity-statusline" "$out/bin/sitka-antigravity-statusline"
       ln -s ${extras}/lib/* $out/lib/
     '';
 

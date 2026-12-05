@@ -6,7 +6,8 @@ function bankWidth(n, reset, gutter) {
 }
 
 // Keep missing default weeks as explicit rows, even when model limits exist.
-function windows(settings, providers) {
+function geminiTitle() { return qsTr("Antigravity · Gemini weekly"); }
+function windows(settings, providers, antigravityQuota) {
     const rows = [];
     if (settings.showCodex) {
         rows.push({ title: qsTr("Codex weekly"), provider: "codex", weekly: true, quota: providers.find(q => q.id === "codex-codex") });
@@ -17,6 +18,8 @@ function windows(settings, providers) {
     }
     if (settings.showClaude)
         rows.push({ title: qsTr("Claude weekly"), provider: "claude", weekly: true, quota: providers.find(q => q.provider === "claude") });
+    if (settings.showAntigravityStatusLine)
+        rows.push({title: geminiTitle(), provider: "antigravity", weekly: true, quota: antigravityQuota});
     return rows;
 }
 
@@ -64,13 +67,15 @@ function resetToken(q, observedMs, minuteMs) {
 function summary(windows, service, clock) {
     let lowest = null;
     const unknown = [];
+    const stale = [];
     const checking = [];
     for (const row of windows) {
         if (!row.weekly) continue;
         if (!current(row, service, clock)) {
             const loading = service[row.provider + "Loading"];
             const error = service[row.provider + "Error"];
-            if (loading && !error) checking.push(row.title);
+            if (row.provider === "antigravity" && row.quota) stale.push(row.title);
+            else if (loading && !error) checking.push(row.title);
             else unknown.push(row.title);
         } else if (!lowest || row.quota.usedPercent > lowest.quota.usedPercent) lowest = row;
     }
@@ -78,6 +83,7 @@ function summary(windows, service, clock) {
     const parts = [qsTr("Usage limits")];
     if (lowest) parts.push(qsTr("%1: %2").arg(lowest.title).arg(balance(lowest.quota.usedPercent)));
     if (unknown.length) parts.push(qsTr("%1 unavailable").arg(unknown.join(", ")));
+    if (stale.length) parts.push(qsTr("%1 stale").arg(stale.join(", ")));
     if (checking.length) parts.push(qsTr("Checking %1…").arg(checking.join(", ")));
-    return { lowest, left, incomplete: !!lowest && (unknown.length > 0 || checking.length > 0), description: parts.join(" · ") };
+    return { lowest, left, incomplete: !!lowest && (unknown.length > 0 || checking.length > 0 || stale.length > 0), description: parts.join(" · ") };
 }

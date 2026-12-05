@@ -64,7 +64,7 @@ Item {
             Text {
                 visible: !die.visible; anchors.verticalCenter: caption.verticalCenter
                 font.pixelSize: 10; font.weight: Font.DemiBold; color: root.ink
-                text: ({codex:"Cd",claude:"Cl"})[rowMark.slot.provider]
+                text: ({codex:"Cd",claude:"Cl",antigravity:"A"})[rowMark.slot.provider]
                 Accessible.ignored: true
             }
             Text {

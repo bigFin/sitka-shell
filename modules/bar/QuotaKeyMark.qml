@@ -6,7 +6,7 @@ import "../../utils/scripts/quotaReadings.js" as Quota
 
 QuotaIcon {
     required property bool selected
-    readonly property var windows: visible ? Quota.windows(Config.services.agentUsage, AgentUsage.providers) : []
+    readonly property var windows: visible ? Quota.windows(Config.services.agentUsage, AgentUsage.providers, AgentUsage.antigravityQuota) : []
     readonly property var reading: visible ? Quota.summary(windows, AgentUsage, Time) : null
     readonly property string description: reading?.description ?? qsTr("Usage limits")
     readonly property string resetDetails: {

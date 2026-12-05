@@ -1,0 +1,152 @@
+#!/usr/bin/env -S python3 -IS
+"""Publish Gemini weekly from status-line stdin, or watch only that local sample."""
+import datetime
+import json
+import os
+import re
+import stat
+import sys
+import time
+
+NAME = 'sitka-antigravity-weekly.json'
+MAX_INPUT = 65536
+MAX_SAMPLE = 256
+FIELDS = {'remaining_fraction', 'reset_ms', 'observed_ms'}
+INVALID = (ValueError, TypeError, KeyError, OverflowError, RecursionError)
+READ_ERRORS = (OSError,) + INVALID
+
+
+def fraction(value):
+    return type(value) in (int, float) and 0 <= value <= 1
+
+
+def project(raw):
+    bucket = json.loads(raw)['quota']['gemini-weekly']
+    if not isinstance(bucket, dict) or bucket.get('disabled', False) is not False:
+        raise ValueError
+    left, reset = bucket['remaining_fraction'], bucket['reset_time']
+    if not fraction(left) or not isinstance(reset, str) or not re.fullmatch(
+        r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)', reset,
+    ):
+        raise ValueError
+    end = int(datetime.datetime.fromisoformat(reset.replace('Z', '+00:00')).timestamp() * 1000)
+    if end <= 0:
+        raise ValueError
+    return dict(remaining_fraction=left, reset_ms=end, observed_ms=time.time_ns() // 1_000_000)
+
+
+def publish(directory):
+    raw = sys.stdin.buffer.read(MAX_INPUT + 1)
+    try:
+        if len(raw) > MAX_INPUT:
+            raise ValueError
+        sample = project(raw)
+    except INVALID:
+        # A missing/invalid bucket is unavailable, not zero or a renewed old sample.
+        try:
+            os.unlink(NAME, dir_fd=directory)
+        except FileNotFoundError:
+            pass
+        return
+    tmp = '.sitka-status-' + os.urandom(12).hex()
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
+    try:
+        with os.fdopen(fd, 'w', encoding='ascii') as out:
+            json.dump(sample, out, separators=(',', ':'))
+        os.replace(tmp, NAME, src_dir_fd=directory, dst_dir_fd=directory)
+    finally:
+        try:
+            os.unlink(tmp, dir_fd=directory)
+        except FileNotFoundError:
+            pass
+
+
+def read_sample(directory):
+    try:
+        # Pin the inode without opening a possible symlink, FIFO or device for I/O.
+        fd = os.open(NAME, os.O_PATH | os.O_NOFOLLOW, dir_fd=directory)
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid()
+                    or info.st_mode & 0o077 or info.st_size > MAX_SAMPLE):
+                return None
+            with open('/proc/self/fd/%d' % fd, 'rb') as sample:
+                raw = sample.read(MAX_SAMPLE + 1)
+        finally:
+            os.close(fd)
+        if len(raw) > MAX_SAMPLE:
+            return None
+        s = json.loads(raw)
+        if (isinstance(s, dict) and s.keys() == FIELDS and fraction(s['remaining_fraction'])
+                and all(type(s[k]) is int and 0 < s[k] < 253402300800000 for k in ('reset_ms', 'observed_ms'))
+                and s['observed_ms'] <= time.time_ns() // 1_000_000):
+            return s
+    except READ_ERRORS:
+        pass
+    return None
+
+
+def watch(directory):
+    # Watch the existing parent *before* the initial read; atomic rename detaches
+    # an inode watch. Filter the name so unrelated runtime activity never reads it.
+    import ctypes
+    import struct
+    libc = ctypes.CDLL(None)
+    attrib, close_write, moved_from, moved_to = 0x4, 0x8, 0x40, 0x80
+    create, delete, delete_self, move_self = 0x100, 0x200, 0x400, 0x800
+    overflow, ignored = 0x4000, 0x8000
+    events = attrib | close_write | moved_from | moved_to | create | delete | delete_self | move_self
+    fd = libc.inotify_init1(os.O_CLOEXEC)
+    if fd < 0:
+        return
+    try:
+        if libc.inotify_add_watch(fd, os.fsencode('/proc/self/fd/%d' % directory), events) < 0:
+            return
+        previous = object()
+        header = struct.Struct('iIII')
+        while True:
+            sample = read_sample(directory)
+            if sample != previous:
+                print(json.dumps(sample, separators=(',', ':')), flush=True)
+                previous = sample
+            changed = False
+            while not changed:
+                data = os.read(fd, 65536)
+                pos = 0
+                while pos < len(data):
+                    _, mask, _, length = header.unpack_from(data, pos)
+                    pos += header.size
+                    if mask & (delete_self | move_self | ignored):
+                        return
+                    name = data[pos:pos + length].rstrip(b'\0')
+                    if not name and mask & attrib and os.fstat(directory).st_mode & 0o077:
+                        return
+                    if mask & overflow or name == NAME.encode():
+                        changed = True  # queue overflow or our exact basename
+                    pos += length
+    finally:
+        os.close(fd)
+
+
+def main():
+    path = os.environ.get('XDG_RUNTIME_DIR', '')
+    if not os.path.isabs(path):
+        return
+    directory = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(directory)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            return
+        if sys.argv[1:] == ['--watch']:
+            watch(directory)
+        elif not sys.argv[1:]:
+            publish(directory)
+    finally:
+        os.close(directory)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except OSError:
+        pass  # A status line must never expose the payload or disrupt the terminal.

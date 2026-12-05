@@ -49,6 +49,28 @@ Singleton {
     readonly property bool claudeWanted: Config.services.agentUsage.showClaude && (activeViewCount > 0 || claudeViewCount > 0)
     readonly property bool pollingActive: codexWanted || claudeWanted
 
+    // Separate from the polled provider model: a cached file is not a current balance.
+    readonly property var antigravityQuota: passiveReader.item?.quota ?? null
+    readonly property double antigravityUpdatedMs: antigravityQuota?.observedMs ?? 0
+    Loader {
+        id: passiveReader
+        active: Config.services.agentUsage.showAntigravityStatusLine && root.activeViewCount > 0
+        sourceComponent: Process {
+            id: reader
+            property var quota: null
+            command: [Quickshell.shellDir + "/scripts/sitka-antigravity-statusline", "--watch"]
+            running: true
+            onRunningChanged: if (!running) quota = null
+            stdout: SplitParser {
+                onRead: line => {
+                    const s = JSON.parse(line); // Only our local reader's validated three numbers (or null).
+                    reader.quota = s ? {usedPercent: 100 - 100 * s.remaining_fraction,
+                        resetsAt: s.reset_ms, observedMs: s.observed_ms} : null;
+                }
+            }
+        }
+    }
+
     // After idle, do not present an old balance as current during acquisition.
     onCodexWantedChanged: if (codexWanted) {
         codexQuotas = [];

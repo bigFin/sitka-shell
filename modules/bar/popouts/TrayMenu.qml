@@ -59,7 +59,12 @@ StackView {
         function handleKey(key): bool {
             const previous = key === Qt.Key_Up || key === Qt.Key_Backtab;
             const move = previous || key === Qt.Key_Down || key === Qt.Key_Tab;
-            const activate = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Right].includes(key);
+            if (key === Qt.Key_Right) {
+                const row = entries.itemAt(keyboardIndex);
+                if (row?.entry?.hasChildren) row.invoke();
+                return true;
+            }
+            const activate = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(key);
             if (!move && !activate) return false;
             if (move || keyboardIndex < 0 || !entries.itemAt(keyboardIndex)?.entry?.enabled) {
                 let index = keyboardIndex < 0 && previous ? 0 : keyboardIndex;

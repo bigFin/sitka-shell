@@ -101,7 +101,7 @@ FocusScope {
     write('doubles/qmldir', 'singleton Config 1.0 Config.qml\nsingleton Colours 1.0 Colours.qml\nsingleton WindowFactory 1.0 WindowFactory.qml\n');
     write('doubles/Config.qml', `pragma Singleton
 import QtQuick
-QtObject { property var appearance: ({padding: {smaller: 2, small: 4, normal: 8, large: 12, larger: 16}, spacing: {small: 4, normal: 8, large: 12}, rounding: {small: 4, normal: 8, large: 12, full: 24}, fillet: {small: 2}, font: {size: {small: 10, smaller: 10, normal: 12, large: 14}, family: {sans: "monospace"}}, anim: {durations: {small: 0, normal: 0, expressiveFastSpatial: 0, expressiveDefaultSpatial: 0}, curves: {standard: [0,0,1,1,1,1], standardDecel: [0,0,1,1,1,1], expressiveFastSpatial: [0,0,1,1,1,1], expressiveDefaultSpatial: [0,0,1,1,1,1]}}}); property var launcher: ({actionPrefix: ":", vimKeybinds: false}) }`);
+QtObject { property var bar: ({sizes: {trayMenuWidth: 200}}); property var appearance: ({padding: {smaller: 2, small: 4, normal: 8, large: 12, larger: 16}, spacing: {smaller: 2, small: 4, normal: 8, large: 12}, rounding: {small: 4, normal: 8, large: 12, full: 24}, fillet: {small: 2}, font: {size: {small: 10, smaller: 10, normal: 12, large: 14}, family: {sans: "monospace"}}, anim: {durations: {small: 0, normal: 0, expressiveFastSpatial: 0, expressiveDefaultSpatial: 0}, curves: {standard: [0,0,1,1,1,1], standardDecel: [0,0,1,1,1,1], expressiveFastSpatial: [0,0,1,1,1,1], expressiveDefaultSpatial: [0,0,1,1,1,1]}}}); property var launcher: ({actionPrefix: ":", vimKeybinds: false}) }`);
     write('doubles/Colours.qml', `pragma Singleton
 import QtQuick
 QtObject { property var knownThemes: ["SunWorkstation", "OsakaJade"]; property QtObject previewOwner; property string themeOverride; readonly property string sessionTheme: themeOverride || "SunWorkstation"; readonly property string themeName: previewOwner?.previewName || sessionTheme
@@ -133,12 +133,23 @@ QtObject { property int calls: 0; property var lastOptions; function create(pare
     for (const [name, props] of Object.entries({
       Paths: 'property string config: ""; function shortenHome(path) { return path; }',
       Images: 'property var validImageExtensions: []',
+      WMDetector: 'readonly property bool isHyprland: false',
+      QsWindow: 'readonly property var window: null',
       Papertoy: 'property string mode: "off"; property bool running; function setMode(value) { mode = value } property string currentShaderPath: ""',
       Wallpapers: `property var list: [${entry('user')}]; property int calls; property string last; function setWallpaper(path) { last = path; calls++; }`,
     })) {
       fs.appendFileSync(path.join(dir, 'doubles/qmldir'), `singleton ${name} 1.0 ${name}.qml\n`);
       write(`doubles/${name}.qml`, `pragma Singleton\nimport QtQuick\nQtObject { ${props} }`);
     }
+    // Keep the menu's StackView, delegates and navigation intact; supply a
+    // local menu tree instead of a StatusNotifier client and compositor grab.
+    write('TrayMenu.qml', isolatedImports(fs.readFileSync(new URL('../modules/bar/popouts/TrayMenu.qml', import.meta.url), 'utf8'))
+      .replace(/^import Quickshell(?:\.\w+)?\n/gm, ''));
+    write('QsMenuHandle.qml', `import QtQuick\nQtObject { property var items: []; property string text; property bool enabled: true; property bool isSeparator; readonly property bool hasChildren: items.length > 0; signal triggered() }`);
+    write('QsMenuOpener.qml', 'import QtQuick\nQtObject { required property QsMenuHandle menu; readonly property var children: menu.items }');
+    write('HyprlandFocusGrab.qml', 'import QtQuick\nQtObject { property bool active; property var windows; signal cleared() }');
+    write('IconImage.qml', 'import QtQuick\nImage { property int implicitSize }');
+    write('tst_trayMenuKeyboard.qml', fs.readFileSync(new URL('./qt/tst_trayMenuKeyboard.qml', import.meta.url)));
     const runnerArgs = ['-input', dir];
     for (const importPath of (process.env.QML_IMPORT_PATH || '').split(path.delimiter).filter(Boolean))
       runnerArgs.unshift('-import', importPath);

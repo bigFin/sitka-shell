@@ -328,6 +328,8 @@ Variants {
                     const savedOpen = Visibilities.getBarOpen(scope.modelData.name);
                     if (savedOpen !== null)
                         bar = savedOpen;
+
+                    panels.dashboard.restorePin();
                 }
 
                 onBarPinnedChanged: {

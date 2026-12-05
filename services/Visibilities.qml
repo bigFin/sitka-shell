@@ -11,6 +11,8 @@ Singleton {
     property var bars: new Map()
     property var barPinnedByScreen: ({})
     property var barOpenByScreen: ({})
+    // Explicit dashboard pins survive output recreation within this session.
+    readonly property var dashboardPins: new Set()
 
     PersistentProperties {
         id: props

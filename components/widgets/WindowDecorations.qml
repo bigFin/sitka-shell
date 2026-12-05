@@ -11,6 +11,7 @@ RowLayout {
     id: root
     property var client: ActiveWindowModel.window
     property int implicitSize: Config.appearance.font.size.normal
+    property Component maximizeReplacement: null
     
     readonly property bool isFloating: client?.is_floating || client?.floating || false
     readonly property bool isFocused: String(client?.id ?? "") === ActiveWindowModel.idString || client?.is_focused || false
@@ -51,11 +52,16 @@ RowLayout {
     }
 
     Loader {
-        active: root.isFocused
-        asynchronous: true
+        active: root.maximizeReplacement !== null || root.isFocused
+        asynchronous: root.maximizeReplacement === null
         visible: active
+        sourceComponent: root.maximizeReplacement ?? maximizeButton
+    }
 
-        sourceComponent: StyledRadialButton {
+    Component {
+        id: maximizeButton
+
+        StyledRadialButton {
             disabled: !root.client
             basecolor: Colours.palette.m3tertiary
             onColor: Colours.palette.m3onTertiary

@@ -29,7 +29,7 @@ Item {
         // while the pointer travels from the meter to the dashboard.
         hideFlash();
         pointerOpened = false;
-        pinned = false;
+        clearPin();
         state.currentTab = usageTab;
         visibilities.setDrawer("dashboard", true, "explicit");
         expanded = true;
@@ -38,7 +38,7 @@ Item {
 
     function setPointerOpen(open: bool): void {
         hideFlash();
-        pinned = false;
+        clearPin();
         pointerOpened = open;
         visibilities.setDrawer("dashboard", open, "explicit");
         expanded = open && visibilities.dashboard;
@@ -50,9 +50,24 @@ Item {
         } else if (visibilities.dashboard) {
             pinned = true;
             pointerOpened = false;
+            if (screen.name) Visibilities.dashboardPins.add(screen.name);
             // Keep the content, not an exclusive keyboard grab on this output.
             if (visibilities.keyboardOwner === "dashboard") visibilities.keyboardDrawer = "";
         }
+    }
+
+    function clearPin(): void {
+        if (!pinned) return;
+        pinned = false;
+        Visibilities.dashboardPins.delete(screen?.name ?? "");
+    }
+
+    function restorePin(): void {
+        if (Config.bar.layout !== "top" || !Config.dashboard.enabled || !Visibilities.dashboardPins.has(screen.name)) return;
+        visibilities.setDrawer("dashboard", true, "passive");
+        if (!visibilities.dashboard) return;
+        pinned = true;
+        expanded = true;
     }
 
     HoverHandler { id: panelHover }
@@ -178,13 +193,13 @@ Item {
             if (!root.visibilities.dashboard) {
                 root.expanded = false;
                 root.pointerOpened = false;
-                root.pinned = false;
+                root.clearPin();
             }
         }
 
         function onKeyboardOwnerChanged(): void {
             if (root.visibilities.keyboardOwner === "dashboard") {
-                root.pinned = false;
+                root.clearPin();
                 root.hideFlash();
                 root.forceActiveFocus();
             }
@@ -293,7 +308,6 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: parent.pinInset
                 anchors.rightMargin: parent.windowActionsInset
                 height: root.compactHeight
                 threshold: Config.dashboard.dragThreshold

@@ -23,8 +23,7 @@ Item {
     required property real availableHeight
     function scrollUsage(key: int): bool { return usage.item?.scrollKey(key) ?? false; }
     signal pinRequested()
-    readonly property real pinInset: pin.visible ? viewWrapper.anchors.margins + styledRadialButton.Layout.leftMargin + pin.width : 0
-    // Keep the header grip off the real window Float/Maximize/Close buttons.
+    // Keep the drag grip off the footer controls.
     readonly property real windowActionsInset: viewWrapper.anchors.margins + styledRadialButton.Layout.rightMargin + windowActions.width
     readonly property real nonAnimWidth: view.implicitWidth + viewWrapper.anchors.margins * 2
 
@@ -176,29 +175,6 @@ Item {
                 Layout.leftMargin: Config.appearance.spacing.small
                 Layout.rightMargin: Config.appearance.spacing.small
 
-                Controls.Button {
-                    id: pin
-                    visible: root.expanded && Config.bar.layout === "top"
-                    text: root.pinned ? qsTr("Unpin") : qsTr("Pin")
-                    contentItem: StyledText {
-                        text: pin.text
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        color: root.pinned ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-                    }
-                    background: StyledRect {
-                        implicitWidth: 80; implicitHeight: 26
-                        radius: Config.appearance.rounding.small
-                        color: root.pinned ? Colours.interactionInk : Colours.tPalette.m3surfaceContainerHigh
-                        border.width: pin.visualFocus || pin.hovered ? 1 : 0
-                        border.color: Colours.jade ? (root.pinned ? Colours.palette.m3onPrimary : Colours.interactionInk) : Colours.palette.m3outline
-                    }
-                    Accessible.name: root.pinned ? qsTr("Unpin dashboard") : qsTr("Pin dashboard on this screen")
-                    Accessible.checkable: true
-                    Accessible.checked: root.pinned
-                    onClicked: root.pinRequested()
-                }
-
                 ActiveWindow {
                     //TODO Add a way to mitigate overflow, I implemented a solution in dashboard/ActiveWindow but it's meh.
                     id: activeWindow
@@ -210,7 +186,48 @@ Item {
                     Layout.fillWidth: true
                 }
 
-                WindowDecorations { id: windowActions }
+                WindowDecorations {
+                    id: windowActions
+                    maximizeReplacement: root.expanded && Config.bar.layout === "top" ? dashboardPin : null
+                }
+            }
+        }
+    }
+
+    Component {
+        id: dashboardPin
+
+        Controls.Button {
+            id: pin
+
+            padding: 0
+            implicitWidth: Config.appearance.font.size.normal
+            implicitHeight: implicitWidth
+            hoverEnabled: true
+            focusPolicy: Qt.StrongFocus
+            Accessible.name: qsTr("Keep dashboard open")
+            checkable: true
+            checked: root.pinned
+            Controls.ToolTip.text: qsTr("Keep dashboard open")
+            Controls.ToolTip.delay: 400
+            Controls.ToolTip.visible: hovered
+            onClicked: root.pinRequested()
+
+            contentItem: Item {
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: "push_pin"
+                    font.pointSize: Config.appearance.font.size.small
+                    color: root.pinned ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                    opacity: root.pinned || pin.hovered || pin.visualFocus ? 1 : 0
+                }
+            }
+
+            background: StyledRect {
+                radius: Config.appearance.rounding.normal
+                color: root.pinned ? Colours.interactionInk : Colours.palette.m3secondaryContainer
+                border.width: pin.visualFocus ? 1 : 0
+                border.color: root.pinned ? Colours.palette.m3onPrimary : Colours.interactionInk
             }
         }
     }

@@ -23,9 +23,12 @@ header click acquires it; a shortcut promotes an existing preview instead of
 closing it. A dashboard opened by shortcut stays open on pointer leave; on the
 top layout, click outside or use Escape to dismiss it. A top-bar grip or header
 click instead opens a pointer session: leaving the header, grip and dashboard
-retracts it unless you press **Pin**. Pinning releases the keyboard to the app
-without closing the dashboard. Unpin to resume pointer dismissal, or click the
-grip to close the pinned panel. A passive focus flash is never a pin.
+retracts it unless you select the middle dot in the lower-right controls,
+**Keep dashboard open**. Pinning releases the keyboard to the app without
+closing the dashboard. The pin returns on the same output after a reconnect
+within the current shell session, without taking keyboard focus. Toggle the
+pin dot to resume pointer dismissal, or click the grip to close the pinned
+panel. A passive focus flash is never a pin.
 
 Only one monitor owns drawer keyboard input at a time. Explicitly opening a
 drawer on another monitor releases the old monitor's keyboard ownership without

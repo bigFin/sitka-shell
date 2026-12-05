@@ -17,6 +17,8 @@ TestCase {
         property bool dashboard: false
         property bool utilities: false
         property bool trayOverflow: false
+        property bool quota: false
+        property bool audio: false
         property string keyboardDrawer: ""
         property bool changingDrawer: false
         readonly property var enabledDrawers: ({launcher: true, session: true, dashboard: true, utilities: true, trayOverflow: true})

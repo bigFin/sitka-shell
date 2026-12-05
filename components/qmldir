@@ -3,6 +3,7 @@ Anim 1.0 Anim.qml
 CAnim 1.0 CAnim.qml
 CollapsibleSection 1.0 CollapsibleSection.qml
 MaterialIcon 1.0 MaterialIcon.qml
+QuotaIcon 1.0 QuotaIcon.qml
 StateLayer 1.0 StateLayer.qml
 StyledClippingRect 1.0 StyledClippingRect.qml
 StyledRect 1.0 StyledRect.qml

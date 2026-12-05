@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('only the two Sun presets opt into opaque ordered texture', () => {
+test('only the Sun presets opt into opaque ordered texture', () => {
     assert.match(read('config/AppearanceConfig.qml'), /component Dithering: JsonObject \{\s*property bool enabled: false/);
-    const sunPresets = { 'sun-workstation.json': 'SunWorkstation', 'sun-graphite.json': 'SunGraphite' };
+    const sunPresets = { 'sun-workstation.json': 'SunWorkstation', 'sun-graphite.json': 'SunGraphite', 'lichen-slate.json': 'LichenSlate', 'iris-ink.json': 'IrisInk' };
     for (const [file, theme] of Object.entries(sunPresets)) {
         const preset = JSON.parse(read(`config/presets/${file}`));
         assert.equal(preset.general.theme, theme);
@@ -14,7 +14,11 @@ test('only the two Sun presets opt into opaque ordered texture', () => {
     }
     for (const file of readdirSync(new URL('../config/presets/', import.meta.url))) {
         const preset = JSON.parse(read(`config/presets/${file}`));
-        if (!(file in sunPresets)) assert.ok(!preset.appearance?.dithering?.enabled, file);
+        if (file === 'osaka-jade-transparent.json') {
+            assert.equal(preset.general.theme, 'OsakaJade');
+            assert.equal(preset.appearance.transparency.mode, 'transparent');
+            assert.ok(preset.appearance.transparency.base < 1 && preset.appearance.dithering.enabled);
+        } else if (!(file in sunPresets)) assert.ok(!preset.appearance?.dithering?.enabled, file);
     }
     const surface = read('components/effects/DitherSurface.qml');
     assert.match(surface, /Config\.appearance\.dithering\.enabled && root\.intensity > 0/);
@@ -24,7 +28,7 @@ test('only the two Sun presets opt into opaque ordered texture', () => {
 
 test('Sun launcher supporting text uses ink, not the outline or primary label role', () => {
     const colours = read('services/Colours.qml');
-    assert.match(colours, /sunMaterial: themeName === "SunWorkstation" \|\| themeName === "SunGraphite"\s*\n/);
+    assert.match(colours, /sunMaterial: themeName === "SunWorkstation" \|\| graphite/);
     assert.match(colours, /launcherSecondaryText: sunMaterial \? palette\.m3onSurfaceVariant : palette\.m3outline/);
     for (const item of ['AppItem', 'ActionItem'])
         assert.match(read(`modules/launcher/items/${item}.qml`), /color: Colours\.launcherSecondaryText/);
@@ -36,9 +40,29 @@ test('both Sun finishes share drawer relief, trim and selection; other themes ke
     assert.match(plate, /trimVisible: Colours\.sunMaterial && visible/);
     assert.match(plate, /ditherRelief: Colours\.sunMaterial \? \(dockAtTop \? -1 : 1\) : 0/);
     const list = read('modules/launcher/AppList.qml');
-    assert.match(list, /color: Colours\.sunMaterial \? Colours\.palette\.m3primaryContainer : Colours\.palette\.m3secondaryContainer/);
+    const highlight = list.split('highlight: StyledRect {')[1].match(/^        color: (.+)$/m)[1];
+    const ink = new Function('Colours', 'Qt', `return ${highlight}`);
+    const palette = {m3primaryContainer: 'iris base', m3secondaryContainer: 'legacy', m3primary: 'accent'};
+    const Qt = {alpha: (v, a) => [v, a], tint: (base, accent) => [base, ...accent]};
+    assert.equal(ink({palette, sunMaterial: true, instrumentTop: false}, Qt), 'iris base');
+    assert.equal(ink({palette, sunMaterial: false, instrumentTop: false}, Qt), 'legacy');
+    assert.deepEqual(ink({palette, sunMaterial: true, instrumentTop: true}, Qt), ['iris base', 'accent', 0.075]);
     assert.match(list, /opacity: Colours\.sunMaterial \? 1 : 0\.62/);
     assert.match(list, /color: Colours\.palette\.m3primary\s+visible: Colours\.sunMaterial/);
+});
+
+test('attached drawer material does not leak to the sidebar or sibling finishes', () => {
+    const expr = read('services/Colours.qml').match(/readonly property bool sunTopDrawer: (.+)/)?.[1];
+    assert.ok(expr);
+    const source = read('services/Colours.qml');
+    const role = name => source.match(new RegExp(`readonly property (?:bool|M3Palette) ${name}: (.+)`))[1];
+    const attached = new Function('Config', 'themeName', `const lichenSlate = {}, irisInk = {}, osakaJade = {}; const graphiteColourway = ${role('graphiteColourway')}; const graphite = ${role('graphite')}; const sunMaterial = ${role('sunMaterial')}; return ${expr}`);
+    for (const file of readdirSync(new URL('../config/presets/', import.meta.url))) {
+        const theme = JSON.parse(read(`config/presets/${file}`)).general?.theme;
+        for (const layout of ['top', 'sidebar']) {
+            assert.equal(attached({bar: {layout}}, theme), layout === 'top' && ['SunGraphite', 'SunWorkstation', 'LichenSlate', 'IrisInk', 'OsakaJade'].includes(theme), `${file}: ${layout}`);
+        }
+    }
 });
 
 test('surface shader uses a static, balanced 4×4 ordered matrix', () => {

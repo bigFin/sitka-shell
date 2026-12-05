@@ -31,15 +31,17 @@ StyledListView {
     highlightResizeDuration: 0
 
     highlight: StyledRect {
-        radius: Config.appearance.rounding.small
-        color: Colours.sunMaterial ? Colours.palette.m3primaryContainer : Colours.palette.m3secondaryContainer
+        dithered: !Colours.instrumentTop
+        enableFillets: !Colours.instrumentTop && Config.appearance.enableFilletEffects
+        radius: Colours.instrumentTop ? 2 : Config.appearance.rounding.small
+        color: Colours.instrumentTop ? Qt.tint(Colours.palette.m3primaryContainer, Qt.alpha(Colours.palette.m3primary, 0.075)) : Colours.sunMaterial ? Colours.palette.m3primaryContainer : Colours.palette.m3secondaryContainer
         opacity: Colours.sunMaterial ? 1 : 0.62
 
         Rectangle {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: 2
-            width: 2
+            width: Colours.instrumentTop ? 3 : 2
             height: parent.height - 8
             color: Colours.palette.m3primary
             visible: Colours.sunMaterial

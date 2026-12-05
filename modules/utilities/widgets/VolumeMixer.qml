@@ -161,16 +161,18 @@ ColumnLayout {
 
                 StyledSlider {
                     anchors.fill: parent
+                    calibrated: Colours.instrumentTop
+                    Accessible.name: qsTr("%1 volume").arg(entry.label)
                     value: entry.volume
                     onMoved: entry.volumeRequested(value)
                 }
             }
         }
 
-        // Volume percentage
+        // The slot is stable even when a level grows to three digits.
         StyledText {
             text: `${Math.round(entry.volume * 100)}%`
-            font.pointSize: Config.appearance.font.size.small
+            font.pointSize: Colours.instrumentTop ? Config.appearance.font.size.normal : Config.appearance.font.size.small
             font.family: Config.appearance.font.family.mono
             color: Colours.palette.m3onSurfaceVariant
             Layout.preferredWidth: 40

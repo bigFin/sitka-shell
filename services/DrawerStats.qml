@@ -34,7 +34,28 @@ Singleton {
     property int popoutDetachCount: 0
     property int popoutCloseCount: 0
 
-    function recordDashboardState(visible: bool, expanded: bool, currentTab: int, flashVisible: bool): void {
+    // Telemetry only. An idle screen must not clear another screen's state.
+    readonly property var dashboards: new Map()
+
+    function recordDashboardState(wrapper: Item, visible: bool, expanded: bool, currentTab: int, flashVisible: bool): void {
+        dashboards.set(wrapper, { visible, expanded, currentTab, flashVisible });
+        syncDashboards();
+    }
+
+    function forgetDashboard(wrapper: Item): void {
+        dashboards.delete(wrapper);
+        syncDashboards();
+    }
+
+    function syncDashboards(): void {
+        let visible = false, expanded = false, flashVisible = false, currentTab = dashboardCurrentTab;
+        for (const state of dashboards.values()) {
+            visible = visible || state.visible;
+            expanded = expanded || state.expanded;
+            flashVisible = flashVisible || state.flashVisible;
+            if (state.visible)
+                currentTab = state.currentTab;
+        }
         if (dashboardVisible === visible && dashboardExpanded === expanded && dashboardCurrentTab === currentTab && dashboardFlashVisible === flashVisible)
             return;
 

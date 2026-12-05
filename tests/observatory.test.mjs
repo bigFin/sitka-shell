@@ -88,7 +88,8 @@ test('SunGraphite supplies every role, its own dark palette and the Everforest g
     assert.deepEqual(Object.keys(graphite).sort(), roles);
     assert.match(colours, /knownThemes: \[[^\]]*"SunGraphite"/);
     assert.match(colours, /readonly property M3Palette sunGraphite: SunGraphitePalette \{\}/);
-    assert.match(colours, /palette:[^\n]*themeName === "SunGraphite" \? sunGraphite :/);
+    assert.match(colours, /graphite: themeName === "SunGraphite" \|\| !!graphiteColourway/);
+    assert.match(colours, /palette:[^\n]*graphite \? sunGraphite :/);
     assert.doesNotMatch(colours, /current\.\w+\s*=\s*sunGraphite/);
     assert.equal(graphite.m3primary, '#a7c080');
     assert.match(component('EverforestDarkPalette'), /property color green: "#a7c080"/);

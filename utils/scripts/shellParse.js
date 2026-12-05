@@ -27,12 +27,12 @@ function chooseLongestWindow(snapshot) {
     return (secondary.windowDurationMins || 0) > (primary.windowDurationMins || 0) ? secondary : primary;
 }
 
-function extractCodexQuotas(result) {
-    const buckets = (result && result.rateLimitsByLimitId) || {};
+function extractCodexQuotas(result, fiveHourOnly = false) {
+    let buckets = (result && result.rateLimitsByLimitId) || {};
     let ids = Object.keys(buckets);
     if (ids.length === 0 && result && result.rateLimits) {
         const fallbackId = result.rateLimits.limitId || "codex";
-        buckets[fallbackId] = result.rateLimits;
+        buckets = { [fallbackId]: result.rateLimits };
         ids = [fallbackId];
     }
 
@@ -41,14 +41,17 @@ function extractCodexQuotas(result) {
         const snapshot = buckets[id];
         // The default Codex row is weekly; primary/secondary are slots, not periods.
         // Additional model rows keep their own longest reported window.
-        const window = id === "codex"
-            ? [snapshot?.primary, snapshot?.secondary].find(w => w?.windowDurationMins === 7 * 24 * 60 && Number.isFinite(w.usedPercent))
+        const slots = [snapshot?.primary, snapshot?.secondary];
+        const short = fiveHourOnly ? slots.filter(w => w?.windowDurationMins === 300) : [];
+        const window = fiveHourOnly ? (short.length === 1 ? short[0] : null) : id === "codex"
+            ? slots.find(w => w?.windowDurationMins === 7 * 24 * 60 && Number.isFinite(w.usedPercent))
             : chooseLongestWindow(snapshot);
-        if (!window || !Number.isFinite(window.usedPercent))
+        if (!window || !Number.isFinite(window.usedPercent) || (fiveHourOnly && (!Number.isInteger(window.usedPercent) || window.usedPercent < 0 || window.usedPercent > 100)))
             continue;
         quotas.push({
             "id": "codex-" + id,
             "provider": "codex",
+            "windowDurationMins": window.windowDurationMins ?? null,
             "name": id === "codex" ? "Codex" : (snapshot.limitName || id),
             "usedPercent": Math.max(0, Math.min(100, window.usedPercent)),
             "resetsAt": Number.isFinite(window.resetsAt) ? window.resetsAt * 1000 : null,
@@ -61,11 +64,12 @@ function extractCodexQuotas(result) {
     return quotas;
 }
 
-function extractClaudeQuota(text) {
+function extractClaudeQuota(text, fiveHourOnly = false) {
     const lines = stripTerminalCodes(text).split("\n");
 
     for (let i = 0; i < lines.length; i++) {
-        if (!lines[i].toLowerCase().includes("current week (all models)"))
+        // In the CLI's /usage display Current session is five_hour, not a week.
+        if (fiveHourOnly ? !/^\s*Current session\s*$/i.test(lines[i]) : !lines[i].toLowerCase().includes("current week (all models)"))
             continue;
 
         let percentage = null;
@@ -74,9 +78,10 @@ function extractClaudeQuota(text) {
             if (j > i && /current (?:session|week)|extra usage/i.test(lines[j]))
                 break;
 
-            const percentageMatch = lines[j].match(/(\d{1,3})%\s*(used|left)/i);
+            const percentageMatch = lines[j].match(/(?:^|[^\d.\-])(\d{1,3}(?:\.\d+)?)%\s*(used|left)\b/i);
             if (percentageMatch) {
                 const value = Number(percentageMatch[1]);
+                if (value > 100) return null;
                 percentage = percentageMatch[2].toLowerCase() === "left" ? 100 - value : value;
             }
 
@@ -91,7 +96,7 @@ function extractClaudeQuota(text) {
 
         if (percentage !== null) {
             return {
-                "id": "claude",
+                "id": fiveHourOnly ? "claude-session" : "claude",
                 "provider": "claude",
                 "name": "Claude",
                 "usedPercent": Math.max(0, Math.min(100, percentage)),
@@ -130,11 +135,11 @@ function parseMeminfo(text) {
 }
 
 function parseNvidiaGpuLine(text) {
-    const parts = text.trim().split(",");
-    const perc = parseInt(parts[0], 10) / 100;
-    const temp = parseInt(parts[1], 10);
-    if (isNaN(perc) || isNaN(temp))
+    const parts = text.trim().split("\n")[0].split(",").map(part => part.trim());
+    if (parts.length !== 2 || !/^\d+$/.test(parts[0]) || Number(parts[0]) > 100 || !/^-?\d+$/.test(parts[1]))
         return null;
+    const perc = Number(parts[0]) / 100;
+    const temp = Number(parts[1]);
     return {
         perc: perc,
         temp: temp
@@ -142,7 +147,7 @@ function parseNvidiaGpuLine(text) {
 }
 
 function parseGenericGpuLines(text) {
-    const values = text.trim().split("\n").filter(d => d !== "").map(d => parseInt(d, 10)).filter(v => !isNaN(v));
+    const values = text.trim().split("\n").map(line => line.trim()).filter(line => /^\d+$/.test(line)).map(Number).filter(v => v <= 100);
     if (values.length === 0)
         return null;
     return values.reduce((acc, v) => acc + v, 0) / values.length / 100;

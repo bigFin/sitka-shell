@@ -5,6 +5,8 @@ JsonObject {
     property string layout: "sidebar"  // "sidebar" | "top"; only "top" replaces the rail
     property bool showTrayOverflow: false // Top layout only; hidden when the tray is empty.
     property bool showQuickSettings: false // Top layout only; opens Utilities on this screen.
+    property bool showQuota: false // Top layout only; opens usage limits for enabled providers.
+    property string quotaDisplay: "aggregate" // "aggregate" | "side-by-side" (when space permits)
     property bool persistent: false  // Bar starts hidden by default (use corner trigger to show)
     property bool showOnHover: false  // Deprecated: use revealMode instead
     property int dragThreshold: 20
@@ -139,6 +141,7 @@ JsonObject {
 
     component Telemetry: JsonObject {
         property bool showCpu: false
+        property bool showGpu: false
         property bool showMemory: false
         property bool showBattery: false
         property bool showCodexWeekly: false

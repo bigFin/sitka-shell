@@ -1,0 +1,10 @@
+Current session
+  12% used
+  Resets 3am
+
+Current week (all models)
+  7% left
+  Resets Fri 9am
+
+Current week (Sonnet only)
+  64% used

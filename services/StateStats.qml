@@ -39,6 +39,7 @@ Singleton {
                 detailSerial: ActiveWindowModel.detailSerial,
                 hasWindow: ActiveWindowModel.hasWindow,
                 id: ActiveWindowModel.idString,
+                outputName: ActiveWindowModel.current.outputName,
                 appId: ActiveWindowModel.appId,
                 title: ActiveWindowModel.title
             },

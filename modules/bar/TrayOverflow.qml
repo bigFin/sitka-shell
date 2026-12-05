@@ -17,10 +17,26 @@ StyledRect {
     signal dismissed()
 
     // A menu handle belongs to one SNI instance, not its current row or app ID.
+    property var items: SystemTray.items.values
+    property SystemTrayItem initialMenu: null
     property SystemTrayItem selected: null
     property bool showingMenu: false
     readonly property bool selectionValid: !!selected?.menu && SystemTray.items.values.includes(selected)
-    onSelectionValidChanged: if (showingMenu && !selectionValid) dismissed()
+    function checkContents(): void {
+        if (showingMenu ? !selectionValid : items.length === 0) dismissed();
+    }
+    onSelectionValidChanged: Qt.callLater(checkContents)
+    onItemsChanged: Qt.callLater(checkContents)
+    Component.onCompleted: {
+        if (initialMenu) { selected = initialMenu; showingMenu = true; }
+        Qt.callLater(checkContents);
+        Qt.callLater(focusContents);
+    }
+    function focusContents(): void {
+        if (showingMenu) root.forceActiveFocus();
+        else rows.forceActiveFocus();
+    }
+    onShowingMenuChanged: Qt.callLater(focusContents)
 
     readonly property int pad: Config.appearance.padding.normal
     readonly property int rowHeight: Math.max(32, heading.implicitHeight + pad)
@@ -30,6 +46,9 @@ StyledRect {
     radius: Config.appearance.rounding.normal
     focus: true
     Keys.onEscapePressed: dismissed()
+    Keys.onPressed: event => {
+        if (showingMenu && menuLoader.item?.handleKey(event.key)) event.accepted = true;
+    }
 
     function activate(item: SystemTrayItem, button: int): void {
         if (!item || !SystemTray.items.values.includes(item)) return;
@@ -58,7 +77,13 @@ StyledRect {
         anchors { top: heading.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.pad }
         clip: true
         visible: !root.showingMenu
-        model: SystemTray.items
+        model: root.items
+        focus: visible
+        keyNavigationEnabled: true
+        Keys.onReturnPressed: currentItem?.invoke(Qt.LeftButton)
+        Keys.onEnterPressed: currentItem?.invoke(Qt.LeftButton)
+        Keys.onSpacePressed: currentItem?.invoke(Qt.LeftButton)
+        Keys.onMenuPressed: currentItem?.invoke(Qt.RightButton)
         boundsBehavior: Flickable.StopAtBounds
         Controls.ScrollBar.vertical: Controls.ScrollBar {}
         delegate: MouseArea {
@@ -71,12 +96,15 @@ StyledRect {
             cursorShape: Qt.PointingHandCursor
             Accessible.role: Accessible.Button
             Accessible.name: title.text
-            Accessible.onPressAction: root.activate(modelData, Qt.LeftButton)
-            onClicked: mouse => root.activate(modelData, mouse.button)
+            function invoke(button): void { root.activate(modelData, button); }
+            Accessible.onPressAction: invoke(Qt.LeftButton)
+            onClicked: mouse => invoke(mouse.button)
             Rectangle {
                 anchors.fill: parent
                 radius: Config.appearance.rounding.small
                 color: row.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
+                border.width: row.ListView.isCurrentItem && rows.activeFocus ? 1 : 0
+                border.color: Colours.palette.m3onSurface
             }
             IconImage {
                 id: icon
@@ -107,6 +135,7 @@ StyledRect {
             width: parent.width
             active: root.showingMenu && root.selectionValid
             sourceComponent: Popouts.TrayMenu {
+                keyboardNavigation: true
                 trayItem: root.selected.menu
                 onDismissed: root.dismissed()
             }

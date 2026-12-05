@@ -208,9 +208,9 @@ WlSessionLockSurface {
             id: lockBg
 
             anchors.fill: parent
-            color: Colours.tPalette.m3surface
+            color: Colours.jade ? Colours.palette.m3surface : Colours.tPalette.m3surface
             radius: parent.radius
-            opacity: Colours.transparency.enabled ? Colours.transparency.base : 1
+            opacity: !Colours.jade && Colours.transparency.enabled ? Colours.transparency.base : 1
             
             // Apply large fillets for primary elements
             filletSize: Config.appearance && Config.appearance.fillet ? Config.appearance.fillet.large : 6

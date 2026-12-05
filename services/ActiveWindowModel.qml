@@ -23,6 +23,9 @@ Singleton {
     property var previous: desktopInfo()
     property int focusSerial: 0
     property int detailSerial: 0
+    // Emitted for a new focus identity or when its workspace's output resolves.
+    // Detail-only changes (e.g. a title update) must not extend the HUD dwell.
+    signal focusRouted(string outputName)
 
     readonly property bool hasWindow: current.hasWindow
     readonly property string idString: current.id
@@ -82,7 +85,8 @@ Singleton {
         if (!pending)
             return;
 
-        if (sameInfo(current, pending))
+        const outputChanged = current.outputName !== pending.outputName;
+        if (!outputChanged && sameInfo(current, pending))
             return;
 
         const focusChanged = !sameFocusIdentity(current, pending);
@@ -91,6 +95,8 @@ Singleton {
         current = pending;
         if (focusChanged)
             focusSerial++;
+        if (focusChanged || outputChanged)
+            focusRouted(current.outputName);
         detailSerial++;
     }
 
@@ -114,6 +120,8 @@ Singleton {
             hasWindow: true,
             id: normaliseId(win.id),
             numericId: Number(win.id),
+            // Numeric arguments to getWorkspace() denote slots, not IPC IDs.
+            outputName: WindowStore.getWorkspace(String(win.workspaceId))?.output || "",
             appId: cleanApp,
             className: cleanApp || "Desktop",
             rawTitle: win.title || "",
@@ -135,6 +143,7 @@ Singleton {
             hasWindow: true,
             id: id,
             numericId: Number.NaN,
+            outputName: win.monitor?.name || Hypr.raw.focusedMonitor?.name || "",
             appId: cleanApp,
             className: cleanApp || "Desktop",
             rawTitle: win?.title || "",
@@ -149,6 +158,7 @@ Singleton {
             hasWindow: false,
             id: "",
             numericId: -1,
+            outputName: "",
             appId: "",
             className: "Desktop",
             rawTitle: "",

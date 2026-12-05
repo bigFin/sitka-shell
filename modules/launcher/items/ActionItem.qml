@@ -15,7 +15,8 @@ Item {
     anchors.left: parent?.left
     anchors.right: parent?.right
 
-    StateLayer {
+    ResultStateLayer {
+        selected: root.ListView.isCurrentItem
         radius: Config.appearance.rounding.small
 
         function onClicked(): void {

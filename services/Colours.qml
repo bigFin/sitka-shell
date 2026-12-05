@@ -14,13 +14,22 @@ Singleton {
 
     readonly property bool light: themeName === "SunWorkstation" || currentLight
     property bool currentLight
-    readonly property bool sunMaterial: themeName === "SunWorkstation" || themeName === "SunGraphite"
-    readonly property M3Palette palette: themeName === "SunWorkstation" ? sunWorkstation : themeName === "SunGraphite" ? sunGraphite : themeName === "Observatory" ? observatory : current
+    readonly property bool jade: themeName === "OsakaJade"
+    readonly property bool instrumentTop: Config.bar.layout === "top" && (jade || themeName === "IrisInk")
+    readonly property color instrumentLip: jade ? palette.m3secondary : "#8c7aaa"
+    readonly property color keyEnamel: jade ? palette.success : "#baa0e0"
+    readonly property color keyRim: jade ? palette.m3onSurface : "#f2e4ff"
+    readonly property M3Palette graphiteColourway: themeName === "LichenSlate" ? lichenSlate : themeName === "IrisInk" ? irisInk : themeName === "OsakaJade" ? osakaJade : null
+    readonly property bool graphite: themeName === "SunGraphite" || !!graphiteColourway
+    readonly property bool sunMaterial: themeName === "SunWorkstation" || graphite
+    readonly property bool sunTopDrawer: Config.bar.layout === "top" && sunMaterial
+    readonly property M3Palette palette: themeName === "SunWorkstation" ? sunWorkstation : graphiteColourway ? graphiteColourway : graphite ? sunGraphite : themeName === "Observatory" ? observatory : current
+    // Low remaining quota is an advisory, not a failed refresh. Preserve legacy inks.
+    readonly property color quotaWarning: graphiteColourway ? palette.warning : palette.m3error
     readonly property color launcherSecondaryText: sunMaterial ? palette.m3onSurfaceVariant : palette.m3outline
     readonly property M3TPalette tPalette: M3TPalette {}
     readonly property M3Palette current: M3Palette {}
 
-    // Tactical color palettes
     readonly property EverforestLightPalette everforestLight: EverforestLightPalette {}
     readonly property EverforestDarkPalette everforestDark: EverforestDarkPalette {}
     readonly property RosePinePalette rosepine: RosePinePalette {}
@@ -28,6 +37,9 @@ Singleton {
     readonly property M3Palette observatory: ObservatoryPalette {}
     readonly property M3Palette sunWorkstation: SunWorkstationPalette {}
     readonly property M3Palette sunGraphite: SunGraphitePalette {}
+    readonly property M3Palette lichenSlate: LichenSlatePalette {}
+    readonly property M3Palette irisInk: IrisInkPalette {}
+    readonly property M3Palette osakaJade: OsakaJadePalette {}
     readonly property Transparency transparency: Transparency {}
     property real wallLuminance
 
@@ -57,6 +69,8 @@ Singleton {
         if (!transparency.enabled)
             return c;
 
+        // Keep named Osaka inks rather than auto-brightening their RGB on glass.
+        if (jade) return Qt.alpha(c, layer === 0 ? transparency.base : transparency.layers);
         return layer === 0 ? Qt.alpha(c, transparency.base) : alterColour(c, transparency.layers, layer ?? 1);
     }
 
@@ -67,8 +81,11 @@ Singleton {
     }
 
     property string themeOverride: ""
-    readonly property list<string> knownThemes: ["EverforestDark", "EverforestLight", "RosePine", "HighTest", "Observatory", "SunWorkstation", "SunGraphite"]
-    readonly property string themeName: themeOverride || Config.general.theme || "EverforestDark"
+    readonly property list<string> knownThemes: ["EverforestDark", "EverforestLight", "RosePine", "HighTest", "Observatory", "SunWorkstation", "SunGraphite", "LichenSlate", "IrisInk", "OsakaJade"]
+    // Dropping the preview owner reveals the latest config/IPC override, not a stale snapshot.
+    property QtObject previewOwner: null
+    readonly property string sessionTheme: themeOverride || Config.general.theme || "EverforestDark"
+    readonly property string themeName: previewOwner?.previewName || sessionTheme
 
     readonly property var paletteSource: {
         if (themeName === "EverforestLight")
@@ -128,11 +145,13 @@ Singleton {
         function set(name: string): string {
             if (!root.knownThemes.includes(name))
                 return `Unknown theme: ${name}\nAvailable: ${root.knownThemes.join(", ")}`;
+            root.previewOwner = null;
             root.themeOverride = name;
             return `Theme set to ${name} (runtime only; set general.theme to persist)`;
         }
 
         function reset(): string {
+            root.previewOwner = null;
             root.themeOverride = "";
             return `Theme reset to ${root.themeName}`;
         }

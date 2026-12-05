@@ -92,6 +92,7 @@ ColumnLayout {
             icon: Notifs.dnd ? "do_not_disturb_on" : "do_not_disturb_off"
             active: Notifs.dnd
             subtitle: Notifs.dnd ? qsTr("Notifications muted") : qsTr("Off")
+            faceSubtitle: Colours.instrumentTop && Notifs.dnd ? qsTr("Muted") : subtitle
             onClicked: Notifs.setDnd(!Notifs.dnd)
         }
 
@@ -126,11 +127,29 @@ ColumnLayout {
         required property string icon
         required property bool active
         property string subtitle: ""
+        property string faceSubtitle: subtitle
 
         signal clicked()
 
         implicitHeight: toggleContent.implicitHeight + Config.appearance.padding.normal * 2
-        radius: Config.appearance.rounding.normal
+        activeFocusOnTab: Colours.instrumentTop
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: label + ": " + subtitle
+        Accessible.checked: active
+        Accessible.onPressAction: clicked()
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) clicked(); }
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
+        enableFillets: !Colours.instrumentTop && Config.appearance.enableFilletEffects
+        dithered: !Colours.instrumentTop
+        radius: Colours.instrumentTop ? 0 : Config.appearance.rounding.normal
+        border.width: Colours.instrumentTop && activeFocus ? 2 : 0
+        border.color: Colours.palette.m3primary
+
+        Rectangle {
+            visible: Colours.instrumentTop && toggle.active
+            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+            width: 3; height: 16; color: Colours.palette.m3primary
+        }
         color: toggle.active
             ? Colours.palette.m3primaryContainer
             : Colours.tPalette.m3surfaceContainerHigh
@@ -173,8 +192,8 @@ ColumnLayout {
                 }
 
                 StyledText {
-                    visible: toggle.subtitle.length > 0
-                    text: toggle.subtitle
+                    visible: toggle.faceSubtitle.length > 0
+                    text: toggle.faceSubtitle
                     font.pointSize: Config.appearance.font.size.smaller
                     color: toggle.active
                         ? Colours.palette.m3onPrimaryContainer

@@ -62,6 +62,9 @@ test('QtQuick affordance focus and activation harness', {
     write('tst_launcherFocus.qml', fs.readFileSync(new URL('./qt/tst_launcherFocus.qml', import.meta.url)));
     write('tst_bluetoothRename.qml', fs.readFileSync(new URL('./qt/tst_bluetoothRename.qml', import.meta.url)));
     const isolatedImports = source => source.replace(/^import (?:qs\.\S+|"(?:\.\.\/)+config")\n/gm, '').replace('import QtQuick\n', 'import QtQuick\nimport "doubles"\n');
+    for (const name of ['ThemeChooser.qml', 'ThemeButton.qml', 'themeNames.js'])
+      write(name, isolatedImports(fs.readFileSync(new URL(`../modules/utilities/${name}`, import.meta.url), 'utf8')));
+    write('tst_themeChooser.qml', fs.readFileSync(new URL('./qt/tst_themeChooser.qml', import.meta.url)));
     const bluetoothSource = file => fs.readFileSync(new URL(`../modules/controlcenter/bluetooth/${file}.qml`, import.meta.url), 'utf8');
     write('RenameEditor.qml', isolatedImports(bluetoothSource('RenameEditor')));
     // Exercise the shipped call-site bindings without loading a Bluetooth service.
@@ -98,15 +101,17 @@ FocusScope {
     write('doubles/qmldir', 'singleton Config 1.0 Config.qml\nsingleton Colours 1.0 Colours.qml\nsingleton WindowFactory 1.0 WindowFactory.qml\n');
     write('doubles/Config.qml', `pragma Singleton
 import QtQuick
-QtObject { property var appearance: ({padding: {smaller: 2, small: 4, normal: 8, large: 12, larger: 16}, spacing: {small: 4, normal: 8, large: 12}, rounding: {small: 4, normal: 8, full: 24}, fillet: {small: 2}, font: {size: {small: 10, smaller: 10, large: 14}, family: {sans: "monospace"}}, anim: {durations: {small: 0, normal: 0, expressiveFastSpatial: 0, expressiveDefaultSpatial: 0}, curves: {standard: [0,0,1,1,1,1], standardDecel: [0,0,1,1,1,1], expressiveFastSpatial: [0,0,1,1,1,1], expressiveDefaultSpatial: [0,0,1,1,1,1]}}}); property var launcher: ({actionPrefix: ":", vimKeybinds: false}) }`);
+QtObject { property var appearance: ({padding: {smaller: 2, small: 4, normal: 8, large: 12, larger: 16}, spacing: {small: 4, normal: 8, large: 12}, rounding: {small: 4, normal: 8, large: 12, full: 24}, fillet: {small: 2}, font: {size: {small: 10, smaller: 10, normal: 12, large: 14}, family: {sans: "monospace"}}, anim: {durations: {small: 0, normal: 0, expressiveFastSpatial: 0, expressiveDefaultSpatial: 0}, curves: {standard: [0,0,1,1,1,1], standardDecel: [0,0,1,1,1,1], expressiveFastSpatial: [0,0,1,1,1,1], expressiveDefaultSpatial: [0,0,1,1,1,1]}}}); property var launcher: ({actionPrefix: ":", vimKeybinds: false}) }`);
     write('doubles/Colours.qml', `pragma Singleton
 import QtQuick
-QtObject { readonly property color launcherSecondaryText: palette.m3outline; readonly property var tPalette: palette; property var palette: ({m3primary: "cyan", m3onPrimary: "white", m3primaryContainer: "navy", m3onPrimaryContainer: "white", m3secondaryContainer: "grey", m3onSecondaryContainer: "white", m3onSurface: "white", m3outline: "grey", m3error: "red", m3secondary: "teal", m3onSurfaceVariant: "grey", m3surfaceContainerHigh: "black"}) }`);
+QtObject { property var knownThemes: ["SunWorkstation", "OsakaJade"]; property QtObject previewOwner; property string themeOverride; readonly property string sessionTheme: themeOverride || "SunWorkstation"; readonly property string themeName: previewOwner?.previewName || sessionTheme
+ readonly property var sunWorkstation: palette; readonly property var osakaJade: palette
+ readonly property color launcherSecondaryText: palette.m3outline; readonly property var tPalette: palette; property var palette: ({m3surface: "black", m3primary: "cyan", m3onPrimary: "white", m3primaryContainer: "navy", m3onPrimaryContainer: "white", m3secondaryContainer: "grey", m3onSecondaryContainer: "white", m3onSurface: "white", m3outline: "grey", m3error: "red", m3secondary: "teal", m3onSurfaceVariant: "grey", m3surfaceContainerHigh: "black"}) }`);
     write('doubles/WindowFactory.qml', `pragma Singleton
 import QtQuick
 QtObject { property int calls: 0; property var lastOptions; function create(parent, options) { calls++; lastOptions = options; } }`);
     write('StyledRect.qml', 'import QtQuick\nRectangle { property int filletSize: 4; property bool dithered: true; property bool enableFillets: true }');
-    write('StyledClippingRect.qml', 'import QtQuick\nRectangle { clip: true }');
+    write('StyledClippingRect.qml', 'import QtQuick\nRectangle { clip: true; property bool dithered: true }');
     write('StyledText.qml', 'import QtQuick\nText { property bool animate }');
     write('MaterialIcon.qml', 'import QtQuick\nText { property real fill: 0; property bool animate }');
     write('Anim.qml', 'import QtQuick\nNumberAnimation { duration: 0 }');

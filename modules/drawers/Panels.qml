@@ -17,6 +17,11 @@ Item {
     required property PersistentProperties visibilities
     required property Item bar
     required property real trayAnchor
+    required property var trayListItems
+    required property var inlineMenuItem
+
+    required property real audioAnchor
+    required property bool dashboardHandleActive
 
     readonly property Osd.Wrapper osd: osd
     readonly property Notifications.Wrapper notifications: notifications
@@ -74,7 +79,11 @@ Item {
 
     Dashboard.Wrapper {
         id: dashboard
+        screen: root.screen
 
+        // Don't let the unrevealed dashboard contents show through a translucent bar.
+        clip: root.bar.topLayout
+        handleActive: root.dashboardHandleActive
         visibilities: root.visibilities
 
         anchors.horizontalCenter: parent.horizontalCenter
@@ -100,14 +109,28 @@ Item {
     }
 
     // As a direct child this drawer's bounds also define its input region.
-    Loader {
+    PopoverLoader {
         x: Math.max(0, Math.min(root.width - width, root.trayAnchor - root.x))
         active: root.visibilities.trayOverflow
         focus: root.visibilities.keyboardOwner === "trayOverflow"
         sourceComponent: Bar.TrayOverflow {
             availableHeight: root.height
             availableWidth: root.width
+            items: root.trayListItems
+            initialMenu: root.inlineMenuItem
             onDismissed: root.visibilities.setDrawer("trayOverflow", false, "explicit")
+        }
+    }
+
+
+    PopoverLoader {
+        x: Math.max(0, Math.min(root.width - width, root.audioAnchor - root.x))
+        active: root.visibilities.audio
+        focus: root.visibilities.keyboardOwner === "audio"
+        sourceComponent: Bar.OutputPopover {
+            availableWidth: root.width
+            availableHeight: root.height
+            onDismissed: root.visibilities.setDrawer("audio", false, "explicit")
         }
     }
 

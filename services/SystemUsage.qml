@@ -14,6 +14,7 @@ Singleton {
 
     property var cpuState: DashboardData.initial()
     property var memoryState: DashboardData.initial()
+    property var gpuState: DashboardData.initial()
     property var storageState: DashboardData.initial()
 
     function updateState(domain: string, outcome: string): void {
@@ -32,6 +33,7 @@ Singleton {
             if (IdleService.isIdle) {
                 root.updateState("cpu", "paused");
                 root.updateState("memory", "paused");
+                root.updateState("gpu", "paused");
                 root.updateState("storage", "paused");
             }
         }
@@ -39,6 +41,8 @@ Singleton {
 
     onCpuActiveChanged: { if (!cpuActive) updateState("cpu", "paused"); }
     onMemoryActiveChanged: { if (!memoryActive) updateState("memory", "paused"); }
+    onGpuActiveChanged: { if (!gpuActive) updateState("gpu", "paused"); }
+    onGpuTypeChanged: gpuState = DashboardData.initial()
     onStorageActiveChanged: { if (!storageActive) updateState("storage", "paused"); }
 
     property real cpuPerc
@@ -171,6 +175,7 @@ Singleton {
             return;
         }
         gpuPollCount++;
+        gpuUsage.provider = root.gpuType;
         gpuUsage.running = true;
     }
 
@@ -348,8 +353,8 @@ Singleton {
     Process {
         id: gpuTypeCheck
 
-        running: !Config.services.gpuType
-        command: ["sh", "-c", "if command -v nvidia-smi &>/dev/null && nvidia-smi -L &>/dev/null; then echo NVIDIA; elif ls /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | grep -q .; then echo GENERIC; else echo NONE; fi"]
+        running: !Config.services.gpuType && (root.gpuActive || root.sensorActive) && !IdleService.isIdle
+        command: ["sh", "-c", "if command -v nvidia-smi >/dev/null && timeout -k 1 2 nvidia-smi -L >/dev/null 2>&1; then echo NVIDIA; else for f in /sys/class/drm/card*/device/gpu_busy_percent; do if [ -r \"$f\" ]; then echo GENERIC; exit; fi; done; echo NONE; fi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const detected = text.trim().toUpperCase();
@@ -361,35 +366,29 @@ Singleton {
     Process {
         id: gpuUsage
 
-        command: root.gpuType === "GENERIC" ? ["sh", "-c", "cat /sys/class/drm/card*/device/gpu_busy_percent"] : root.gpuType === "NVIDIA" ? ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"] : ["echo"]
+        property string provider
+        // Emit only completed reads. A timeout or partial driver failure must
+        // not leave an old value looking live, or turn an empty read into zero.
+        command: ["sh", "-c", provider === "GENERIC"
+            ? "v=$(timeout -k 1 2 cat /sys/class/drm/card*/device/gpu_busy_percent) && printf '%s\\n' \"$v\""
+            : "v=$(timeout -k 1 2 nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits) && printf '%s\\n' \"$v\""]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (root.gpuType === "GENERIC") {
-                    const nextGpuPerc = ShellParse.parseGenericGpuLines(text);
-                    if (nextGpuPerc === null)
-                        return;
-                    if (!root.nearlyEqual(root.gpuPerc, nextGpuPerc)) {
-                        root.gpuPerc = nextGpuPerc;
-                        root.gpuSerial++;
-                    }
-                } else if (root.gpuType === "NVIDIA") {
-                    const parsed = ShellParse.parseNvidiaGpuLine(text);
-                    if (!parsed)
-                        return;
-                    const nextGpuPerc = parsed.perc;
-                    const nextGpuTemp = parsed.temp;
-                    if (!root.nearlyEqual(root.gpuPerc, nextGpuPerc) || !root.nearlyEqual(root.gpuTemp, nextGpuTemp)) {
-                        root.gpuPerc = nextGpuPerc;
-                        root.gpuTemp = nextGpuTemp;
-                        root.gpuSerial++;
-                    }
-                } else {
-                    if (!root.nearlyEqual(root.gpuPerc, 0) || !root.nearlyEqual(root.gpuTemp, 0)) {
-                        root.gpuPerc = 0;
-                        root.gpuTemp = 0;
-                        root.gpuSerial++;
-                    }
+                if (gpuUsage.provider !== root.gpuType) return;
+                const nvidia = gpuUsage.provider === "NVIDIA";
+                const parsed = nvidia ? ShellParse.parseNvidiaGpuLine(text) : null;
+                const perc = nvidia ? parsed?.perc : ShellParse.parseGenericGpuLines(text);
+                if (!Number.isFinite(perc)) {
+                    root.gpuState = DashboardData.initial();
+                    return;
                 }
+                const temp = nvidia ? parsed.temp : root.gpuTemp;
+                if (!root.nearlyEqual(root.gpuPerc, perc) || !root.nearlyEqual(root.gpuTemp, temp)) {
+                    root.gpuPerc = perc;
+                    root.gpuTemp = temp;
+                    root.gpuSerial++;
+                }
+                root.updateState("gpu", "success");
             }
         }
     }

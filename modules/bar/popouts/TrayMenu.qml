@@ -14,6 +14,15 @@ StackView {
 
     signal dismissed()
     required property QsMenuHandle trayItem
+    property bool keyboardNavigation: false
+    function handleKey(key): bool {
+        if (!keyboardNavigation || !currentItem) return false;
+        if (key === Qt.Key_Left || key === Qt.Key_Backspace) {
+            if (depth > 1) pop();
+            return true;
+        }
+        return currentItem.handleKey(key);
+    }
 
     implicitWidth: currentItem?.implicitWidth ?? 0
     implicitHeight: currentItem?.implicitHeight ?? 0
@@ -45,6 +54,24 @@ StackView {
         required property QsMenuHandle handle
         property bool isSubMenu
         property bool shown
+        property int keyboardIndex: -1
+
+        function handleKey(key): bool {
+            const previous = key === Qt.Key_Up || key === Qt.Key_Backtab;
+            const move = previous || key === Qt.Key_Down || key === Qt.Key_Tab;
+            const activate = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Right].includes(key);
+            if (!move && !activate) return false;
+            if (move || keyboardIndex < 0 || !entries.itemAt(keyboardIndex)?.entry?.enabled) {
+                let index = keyboardIndex < 0 && previous ? 0 : keyboardIndex;
+                for (let i = 0; i < entries.count; i++) {
+                    index = (index + (previous ? -1 : 1) + entries.count) % entries.count;
+                    const row = entries.itemAt(index);
+                    if (row?.entry?.enabled && !row.entry.isSeparator) { keyboardIndex = index; break; }
+                }
+            }
+            if (activate && keyboardIndex >= 0) entries.itemAt(keyboardIndex)?.invoke();
+            return true;
+        }
 
         padding: Config.appearance.padding.smaller
         spacing: Config.appearance.spacing.small
@@ -72,13 +99,31 @@ StackView {
         }
 
         Repeater {
+            id: entries
             model: menuOpener.children
 
             StyledRect {
                 id: item
 
                 required property var modelData
+                required property int index
                 readonly property var entry: modelData
+                function invoke(): void {
+                    if (!entry?.enabled || entry.isSeparator) return;
+                    if (entry.hasChildren)
+                        root.push(subMenuComp.createObject(null, {handle: entry, isSubMenu: true}));
+                    else {
+                        entry.triggered();
+                        root.dismissed();
+                    }
+                }
+
+                Accessible.role: Accessible.MenuItem
+                Accessible.name: entry?.text ?? ""
+                Accessible.ignored: !root.keyboardNavigation || !!entry?.isSeparator
+                Accessible.onPressAction: invoke()
+                border.width: menu.keyboardIndex === index && root.keyboardNavigation ? 1 : 0
+                border.color: Colours.palette.m3onSurface
 
                 implicitWidth: Config.bar.sizes.trayMenuWidth
                 implicitHeight: entry?.isSeparator ? 1 : children.implicitHeight
@@ -107,18 +152,7 @@ StackView {
                             disabled: !(item.entry?.enabled ?? false)
 
                             function onClicked(): void {
-                                const entry = item.modelData;
-                                if (!entry)
-                                    return;
-                                if (entry.hasChildren)
-                                    root.push(subMenuComp.createObject(null, {
-                                        handle: entry,
-                                        isSubMenu: true
-                                    }));
-                                else {
-                                    entry.triggered();
-                                    root.dismissed();
-                                }
+                                item.invoke();
                             }
                         }
 

@@ -76,10 +76,11 @@ CustomMouseArea {
                 osdHovered = false;
             }
 
-            visibilities.setDrawer("dashboard", false, "passive");
+            if (!bar.topLayout)
+                visibilities.setDrawer("dashboard", false, "passive");
             visibilities.setDrawer("launcher", false, "passive");
 
-            if (!utilitiesShortcutActive)
+            if (!utilitiesShortcutActive && !panels.utilities.choosing)
                 visibilities.utilities = false;
 
             if (!popouts.currentName.startsWith("traymenu"))
@@ -156,10 +157,11 @@ CustomMouseArea {
         // Show dashboard on hover
         const showDashboard = Config.dashboard.showOnHover && inTopPanel(panels.dashboard, x, y);
 
-        visibilities.setDrawer("dashboard", showDashboard, "passive");
+        if (!bar.topLayout)
+            visibilities.setDrawer("dashboard", showDashboard, "passive");
 
         // Show/hide dashboard on drag (for touchscreen devices)
-        if (pressed && inTopPanel(panels.dashboard, dragStart.x, dragStart.y) && withinPanelWidth(panels.dashboard, x, y)) {
+        if (!bar.topLayout && pressed && inTopPanel(panels.dashboard, dragStart.x, dragStart.y) && withinPanelWidth(panels.dashboard, x, y)) {
             const dragY = y - dragStart.y;
             if (dragY > Config.dashboard.dragThreshold)
                 visibilities.setDrawer("dashboard", true, "explicit");
@@ -167,8 +169,9 @@ CustomMouseArea {
                 visibilities.setDrawer("dashboard", false, "explicit");
         }
 
-        // Hover takes over an explicitly opened Utilities panel; it never opens one.
-        if (visibilities.utilities) {
+        // Let an explicit theme preview stay open while inspecting the desktop.
+        // Ordinary Utilities retains its hover dismissal.
+        if (visibilities.utilities && !panels.utilities.choosing) {
             if (inBottomPanel(panels.utilities, x, y))
                 utilitiesShortcutActive = false;
             else if (!utilitiesShortcutActive)

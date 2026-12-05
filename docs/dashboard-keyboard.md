@@ -11,10 +11,21 @@ to select Dashboard, Media, Performance, Niri, or Usage. A focused tab receives
 a stronger highlight. Enter/Space in a child control does not toggle the
 whole dashboard. Mouse click, hover, and wheel selection remain available.
 
+The quota meter and `sitka-ipc call drawers toggle quota` go directly to the
+same expanded Usage tab. The IPC name remains available even when the meter
+does not fit. These explicit requests stay open on pointer leave. Repeat the
+request on Usage to close it (a pinned view is promoted first). Page Up/Down
+scroll through the provider reports; Refresh requests a new reading.
+
 Hover previews and brief dashboard flashes caused by window-focus changes are
 passive: they do not request compositor keyboard focus. An explicit shortcut or
 header click acquires it; a shortcut promotes an existing preview instead of
-closing it. Hovering away does not dismiss an explicitly opened dashboard.
+closing it. A dashboard opened by shortcut stays open on pointer leave; on the
+top layout, click outside or use Escape to dismiss it. A top-bar grip or header
+click instead opens a pointer session: leaving the header, grip and dashboard
+retracts it unless you press **Pin**. Pinning releases the keyboard to the app
+without closing the dashboard. Unpin to resume pointer dismissal, or click the
+grip to close the pinned panel. A passive focus flash is never a pin.
 
 Only one monitor owns drawer keyboard input at a time. Explicitly opening a
 drawer on another monitor releases the old monitor's keyboard ownership without

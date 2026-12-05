@@ -26,7 +26,8 @@ Item {
     implicitWidth: image.width + Config.appearance.padding.larger * 2
     implicitHeight: image.height + label.height + Config.appearance.spacing.small / 2 + Config.appearance.padding.large + Config.appearance.padding.normal
 
-    StateLayer {
+    ResultStateLayer {
+        selected: false // Wallpaper focus scales the artwork; there is no row highlight.
         radius: Config.appearance.rounding.normal
 
         function onClicked(): void {
@@ -48,6 +49,7 @@ Item {
 
     StyledClippingRect {
         id: image
+        dithered: !Colours.instrumentTop
 
         anchors.horizontalCenter: parent.horizontalCenter
         y: Config.appearance.padding.large

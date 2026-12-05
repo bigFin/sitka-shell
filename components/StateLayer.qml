@@ -6,6 +6,7 @@ MouseArea {
     id: root
 
     property bool disabled
+    property alias dithered: hoverLayer.dithered
     property color color: Colours.palette.m3onSurface
     property real radius: parent?.radius ?? 0
 
@@ -79,6 +80,7 @@ MouseArea {
 
         StyledRect {
             id: ripple
+            dithered: root.dithered
 
             radius: Config.appearance.rounding.full
             color: root.color

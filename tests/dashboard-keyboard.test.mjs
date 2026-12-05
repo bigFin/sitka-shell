@@ -69,8 +69,34 @@ test('Escape closes and collapses an expanded dashboard', () => {
 });
 
 test('passive flashes do not request focus and focused tabs are highlighted', () => {
-  const flashHandler = wrapper.slice(wrapper.indexOf('function onFocusSerialChanged'), wrapper.indexOf('Component.onCompleted'));
+  const flashHandler = wrapper.slice(wrapper.indexOf('function onFocusRouted'), wrapper.indexOf('Component.onCompleted'));
+  assert.ok(flashHandler.includes('function onFocusRouted'));
   assert.doesNotMatch(flashHandler, /forceActiveFocus|activeFocus\s*=\s*true/);
   assert.match(tabs, /tab\.activeFocus \? 0\.14/);
   assert.match(tabs, /text: tab\.text/);
+});
+
+test('cross-output handoff ignores stale global telemetry and cancels only passive peers', () => {
+  const body = wrapper.match(/function onFocusRouted\(outputName: string\): void \{([\s\S]*?)\n        \}/)[1];
+  const stats = { dashboardFlashVisible: true };
+  for (const k of ['Request', 'Suppressed', 'Coalesced', 'Accepted']) stats[`recordDashboardFlash${k}`] = () => {};
+  function screen(name, explicit = false) {
+    const root = { screen: {name}, visibilities: {dashboard: explicit}, isvisible: false,
+      hideFlash() { this.isvisible = false; } };
+    let dwells = 0;
+    return {root, dwells: () => dwells, route: vm.runInNewContext(`(outputName) => {${body}}`, {
+      root, DrawerStats: stats, Config: {dashboard: {enabled: true}, bar: {layout: 'top'}},
+      ActiveWindowModel: {hasWindow: true}, flashTimer: {restart: () => dwells++},
+    })};
+  }
+  for (const reverse of [false, true]) {
+    const a = screen('DP-10'), b = screen('DP-9', true), c = screen('eDP-1');
+    const peers = reverse ? [c,b,a] : [a,b,c];
+    for (const [name, visible] of [['DP-10',a], ['eDP-1',c], ['eDP-1',c], ['DP-9',null], ['',null]]) {
+      for (const peer of peers) peer.route(name);
+      assert.deepEqual(peers.filter(s => s.root.isvisible), visible ? [visible] : []);
+      assert.equal(b.root.visibilities.dashboard, true);
+    }
+    assert.deepEqual([a,b,c].map(s => s.dwells()), [1,0,2]);
+  }
 });

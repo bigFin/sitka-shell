@@ -1,0 +1,58 @@
+import QtQuick
+
+// From Omarchy's Osaka Jade colors.toml. Use brighter companion inks for small
+// printed legends on glass; reserve the original jade accent for trim and keys.
+CeramicGlazePalette {
+    m3surface: "#111c18"
+    m3surfaceContainerLowest: "#090f0d"
+    m3surfaceContainerLow: "#0c1512"
+    m3surfaceContainer: "#23372B"
+    m3surfaceContainerHigh: "#32473B"
+    m3surfaceContainerHighest: "#53685B"
+    m3onSurface: "#D6D5BC"
+    m3onSurfaceVariant: "#C1C497"
+    m3outline: "#81B8A8"
+    m3outlineVariant: "#509475"
+    m3primary: "#8CD3CB"
+    m3onPrimary: m3surfaceContainerLowest
+    m3primaryContainer: "#23372B"
+    m3secondary: "#ACD4CF"
+    m3secondaryContainer: "#32473B"
+    m3tertiary: "#C1C497"
+    m3onTertiary: m3surfaceContainerLowest
+    m3tertiaryContainer: "#513925"
+    m3onTertiaryContainer: "#F7E8B2"
+    m3scrim: m3surfaceContainerLowest
+    m3error: "#db9f9c"
+    m3onError: m3surfaceContainerLowest
+    m3errorContainer: "#513925"
+    m3onErrorContainer: "#F7E8B2"
+    success: "#63b07a"
+    warning: "#E5C736"
+    info: m3secondary
+    rosewater: m3error
+    flamingo: m3error
+    pink: "#D2689C"
+    mauve: "#75bbb3"
+    maroon: m3error
+    peach: "#a2734b"
+    teal: "#2DD5B7"
+    sky: m3primary
+    sapphire: m3outline
+    lavender: m3secondary
+    term0: m3surfaceContainer
+    term1: "#FF5345"
+    term2: "#549e6a"
+    term3: "#459451"
+    term4: m3outlineVariant
+    term5: pink
+    term7: m3tertiary
+    term8: m3surfaceContainerHighest
+    term9: m3error
+    term10: success
+    term11: warning
+    term12: m3secondary
+    term13: mauve
+    term14: m3primary
+    term15: m3onTertiaryContainer
+}

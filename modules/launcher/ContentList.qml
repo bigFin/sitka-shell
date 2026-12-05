@@ -32,7 +32,8 @@ Item {
             name: "apps"
 
             PropertyChanges {
-                root.implicitWidth: Config.launcher.sizes.itemWidth
+                // Keep the case, cut and contact shadow on the output when space is tight.
+                root.implicitWidth: Colours.instrumentTop ? Math.min(Config.launcher.sizes.itemWidth, Math.max(1, root.panels.width - 2 * root.padding - 16)) : Config.launcher.sizes.itemWidth
                 root.implicitHeight: appList.implicitHeight > 0 ? appList.implicitHeight : empty.implicitHeight
                 appList.active: true
             }
@@ -109,6 +110,10 @@ Item {
     Row {
         id: empty
 
+        Accessible.role: Accessible.StaticText
+        Accessible.name: emptyTitle.text + ". " + emptyHint.text
+        Accessible.ignored: root.currentList?.count !== 0
+
         opacity: root.currentList?.count === 0 ? 1 : 0
         scale: root.currentList?.count === 0 ? 1 : 0.5
 
@@ -130,6 +135,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
 
             StyledText {
+                id: emptyTitle
                 text: root.state === "wallpapers" ? qsTr("No wallpapers found") : qsTr("No results")
                 color: Colours.palette.m3onSurfaceVariant
                 font.pointSize: Config.appearance.font.size.larger
@@ -137,6 +143,7 @@ Item {
             }
 
             StyledText {
+                id: emptyHint
                 text: root.state === "wallpapers" && Wallpapers.list.length === 0 ? qsTr("Try putting some wallpapers in %1").arg(Paths.shortenHome(Paths.wallsdir)) : qsTr("Try searching for something else")
                 color: Colours.palette.m3onSurfaceVariant
                 font.pointSize: Config.appearance.font.size.normal

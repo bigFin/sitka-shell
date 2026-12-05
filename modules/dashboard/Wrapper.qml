@@ -14,7 +14,58 @@ Item {
     id: root
 
     property bool expanded: false
+    property bool handleActive: false
+    property bool pointerOpened: false
+    property bool pinned: false
+    readonly property int usageTab: 4
+
+    function toggleUsage(): void {
+        if (!Config.dashboard.enabled) return;
+        if (visibilities.usageSelected && visibilities.keyboardOwner === "dashboard") {
+            setPointerOpen(false);
+            return;
+        }
+        // Select before revealing. Unlike the hover grip, details stay open
+        // while the pointer travels from the meter to the dashboard.
+        hideFlash();
+        pointerOpened = false;
+        pinned = false;
+        state.currentTab = usageTab;
+        visibilities.setDrawer("dashboard", true, "explicit");
+        expanded = true;
+        forceActiveFocus();
+    }
+
+    function setPointerOpen(open: bool): void {
+        hideFlash();
+        pinned = false;
+        pointerOpened = open;
+        visibilities.setDrawer("dashboard", open, "explicit");
+        expanded = open && visibilities.dashboard;
+    }
+
+    function togglePin(): void {
+        if (pinned) {
+            setPointerOpen(true);
+        } else if (visibilities.dashboard) {
+            pinned = true;
+            pointerOpened = false;
+            // Keep the content, not an exclusive keyboard grab on this output.
+            if (visibilities.keyboardOwner === "dashboard") visibilities.keyboardDrawer = "";
+        }
+    }
+
+    HoverHandler { id: panelHover }
+    Timer {
+        interval: 350
+        running: root.pointerOpened && root.visibilities.dashboard && !root.handleActive && !panelHover.hovered
+        onTriggered: root.setPointerOpen(false)
+    }
     property bool isvisible: false
+    readonly property real compactHeight: 45
+    // isvisible is the target. Keep the passive paint path through retraction.
+    property bool passiveTopFlash: false
+    readonly property real flashProgress: Math.min(1, Math.max(0, height / compactHeight))
 
     focus: visibilities.keyboardOwner === "dashboard"
 
@@ -27,6 +78,7 @@ Item {
     }
 
     required property PersistentProperties visibilities
+    required property ShellScreen screen
     readonly property PersistentProperties state: PersistentProperties {
         property int currentTab
         property date currentDate: new Date()
@@ -50,6 +102,10 @@ Item {
     }
 
     Keys.onPressed: event => {
+        if (root.expanded && root.visibilities.usageSelected && content.item?.scrollUsage(event.key)) {
+            event.accepted = true;
+            return;
+        }
         // Unhandled keys bubble from child controls. Their Enter/Space must not
         // collapse the drawer, and a held key should toggle only once.
         if (!root.activeFocus || !root.visibilities.dashboard || event.isAutoRepeat)
@@ -66,18 +122,24 @@ Item {
         interval: 500 // 0.5 second
         running: false
         repeat: false
-        onTriggered: {
-            if (root.isvisible) {
-                DrawerStats.recordDashboardFlashHidden();
-                root.isvisible = false;
-                root.syncDrawerStats();
-            }
-        }
+        onTriggered: root.hideFlash()
+    }
+
+    function hideFlash(): void {
+        if (!isvisible)
+            return;
+        flashTimer.stop();
+        DrawerStats.recordDashboardFlashHidden();
+        isvisible = false;
     }
 
     Connections {
         target: ActiveWindowModel
-        function onFocusSerialChanged() {
+        function onFocusRouted(outputName: string): void {
+            if (!outputName || root.screen.name !== outputName) {
+                root.hideFlash();
+                return;
+            }
             DrawerStats.recordDashboardFlashRequest();
 
             if (!Config.dashboard.enabled || root.visibilities.dashboard || root.expanded || !ActiveWindowModel.hasWindow) {
@@ -85,20 +147,24 @@ Item {
                 return;
             }
 
-            if (DrawerStats.dashboardFlashVisible) {
+            if (root.isvisible) {
                 DrawerStats.recordDashboardFlashCoalesced();
+                // Keep the plate still and give the latest app its full dwell.
+                if (root.passiveTopFlash)
+                    flashTimer.restart();
                 return;
             }
 
             DrawerStats.recordDashboardFlashAccepted();
             // A passive flash is informational; only explicit opening takes focus.
+            root.passiveTopFlash = Config.bar.layout === "top";
             root.isvisible = true;
             flashTimer.restart();
-            root.syncDrawerStats();
         }
     }
 
     Component.onCompleted: syncDrawerStats()
+    Component.onDestruction: DrawerStats.forgetDashboard(root)
     onIsvisibleChanged: syncDrawerStats()
     onExpandedChanged: syncDrawerStats()
 
@@ -106,15 +172,20 @@ Item {
         target: root.visibilities
 
         function onDashboardChanged(): void {
+            if (root.visibilities.dashboard)
+                root.passiveTopFlash = false;
             root.syncDrawerStats();
-            if (!root.visibilities.dashboard)
+            if (!root.visibilities.dashboard) {
                 root.expanded = false;
+                root.pointerOpened = false;
+                root.pinned = false;
+            }
         }
 
         function onKeyboardOwnerChanged(): void {
             if (root.visibilities.keyboardOwner === "dashboard") {
-                flashTimer.stop();
-                root.isvisible = false;
+                root.pinned = false;
+                root.hideFlash();
                 root.forceActiveFocus();
             }
         }
@@ -129,7 +200,7 @@ Item {
     }
 
     function syncDrawerStats(): void {
-        DrawerStats.recordDashboardState(root.visibilities.dashboard, root.expanded, root.state.currentTab, root.isvisible);
+        DrawerStats.recordDashboardState(root, root.visibilities.dashboard, root.expanded, root.state.currentTab, root.isvisible);
     }
 
     visible: height > 0
@@ -142,7 +213,7 @@ Item {
             when: Config.dashboard.enabled && (root.isvisible || (root.visibilities.dashboard && !root.expanded))
             PropertyChanges {
                 target: root
-                implicitHeight: 45
+                implicitHeight: root.compactHeight
             }
         },
         State {
@@ -163,8 +234,8 @@ Item {
             Anim {
                 target: root
                 property: "implicitHeight"
-                duration: Config.appearance.anim.durations.expressiveDefaultSpatial
-                easing.bezierCurve: Config.appearance.anim.curves.expressiveDefaultSpatial
+                duration: root.passiveTopFlash ? Config.appearance.anim.durations.normal : Config.appearance.anim.durations.expressiveDefaultSpatial
+                easing.bezierCurve: root.passiveTopFlash ? Config.appearance.anim.curves.expressiveFastSpatial : Config.appearance.anim.curves.expressiveDefaultSpatial
             }
         },
         Transition {
@@ -174,7 +245,7 @@ Item {
             Anim {
                 target: root
                 property: "implicitHeight"
-                easing.bezierCurve: Config.appearance.anim.curves.emphasized
+                easing.bezierCurve: root.passiveTopFlash ? Config.appearance.anim.curves.expressiveFastSpatial : Config.appearance.anim.curves.emphasized
             }
         },
         Transition {
@@ -209,27 +280,31 @@ Item {
         anchors.bottom: parent.bottom
 
         sourceComponent: Content {
+            usageTab: root.usageTab
+            availableWidth: root.parent.width
+            availableHeight: root.parent.height
             visibilities: root.visibilities
             state: root.state
             expanded: root.expanded
-            // --- MouseArea for hover/click detection ---
-            MouseArea {
-                id: hoverArea
+            pinned: root.pinned
+            onPinRequested: root.togglePin()
+            PullHandle {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-
-                height: 50
-                // hoverEnabled: true
-                preventStealing: true
-                // z: 1000
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    root.visibilities.setDrawer("dashboard", true, "explicit");
-                    if (!root.expanded) {
-                        root.expanded = true;
-                    } else if (root.expanded) {
-                        root.expanded = false;
+                anchors.leftMargin: parent.pinInset
+                anchors.rightMargin: parent.windowActionsInset
+                height: root.compactHeight
+                threshold: Config.dashboard.dragThreshold
+                // Keep the pointer in the input region until the grab ends.
+                deferUpwardPull: root.expanded && Config.bar.layout === "top"
+                description: root.expanded ? qsTr("Retract dashboard") : qsTr("Expand dashboard")
+                onPulled: down => root.setPointerOpen(down)
+                onTapped: {
+                    if (Config.bar.layout === "top") root.setPointerOpen(!root.expanded);
+                    else {
+                        root.visibilities.setDrawer("dashboard", true, "explicit");
+                        root.expanded = !root.expanded;
                     }
                 }
             }

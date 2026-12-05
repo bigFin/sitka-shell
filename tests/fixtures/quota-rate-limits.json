@@ -1,0 +1,19 @@
+{
+  "rateLimits": {
+    "limitId": "codex",
+    "primary": {"windowDurationMins": 300, "usedPercent": 36, "resetsAt": 1900000000},
+    "secondary": {"windowDurationMins": 10080, "usedPercent": 23}
+  },
+  "rateLimitsByLimitId": {
+    "codex": {
+      "limitId": "codex",
+      "primary": {"windowDurationMins": 300, "usedPercent": 36, "resetsAt": 1900000000},
+      "secondary": {"windowDurationMins": 10080, "usedPercent": 23}
+    },
+    "spark": {
+      "limitName": "Spark",
+      "primary": {"windowDurationMins": 10080, "usedPercent": 12},
+      "secondary": {"windowDurationMins": 300, "usedPercent": 100}
+    }
+  }
+}

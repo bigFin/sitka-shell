@@ -75,6 +75,8 @@ describe("parseNvidiaGpuLine", () => {
         assert.equal(api.parseNvidiaGpuLine(""), null);
         assert.equal(api.parseNvidiaGpuLine("N/A, N/A"), null);
         assert.equal(api.parseNvidiaGpuLine("42"), null);
+        assert.equal(api.parseNvidiaGpuLine("120, 60"), null);
+        assert.equal(api.parseNvidiaGpuLine("-1, 60"), null);
     });
 });
 
@@ -90,6 +92,8 @@ describe("parseGenericGpuLines", () => {
     it("returns null when nothing parses", () => {
         assert.equal(api.parseGenericGpuLines(""), null);
         assert.equal(api.parseGenericGpuLines("ERR\n"), null);
+        assert.equal(api.parseGenericGpuLines("  \n-1\n101\n12ERR\n"), null);
+        assert.equal(api.parseGenericGpuLines("0\n"), 0);
     });
 });
 
@@ -120,7 +124,7 @@ describe("extractCodexQuotas", () => {
                 [other]: { windowDurationMins: 43200, usedPercent: 87, resetsAt: 1700000000 }
             } });
             assert.deepEqual(quotas, [{ id: "codex-codex", provider: "codex", name: "Codex",
-                usedPercent: 0, resetsAt: null, resetText: "", plan: "" }]);
+                usedPercent: 0, windowDurationMins: 10080, resetsAt: null, resetText: "", plan: "" }]);
         });
     }
 

@@ -46,7 +46,13 @@ Variants {
             // Schedule a frame on this surface to apply its pending layer state.
             WlrLayershell.onKeyboardFocusChanged: win.contentItem.Window.window?.update()
 
-            mask: Region {
+            // A keyboard-opened dashboard dismisses on an outside press. A
+            // pinned dashboard instead lets the application receive that press.
+            readonly property bool dashboardModal: bar.topLayout && visibilities.keyboardOwner === "dashboard"
+            mask: dashboardModal ? outsideRegion : drawerRegion
+            Region { id: outsideRegion; width: win.width; height: win.height }
+            Region {
+                id: drawerRegion
                 x: panels.x
                 y: panels.y
                 width: panels.width
@@ -122,6 +128,14 @@ Variants {
                     id: uiContent
                     anchors.fill: parent
 
+                    // Paint behind every drawer, outside the panel-derived input mask.
+                    BarCast {
+                        visible: Colours.sunTopDrawer
+                        y: bar.topInset
+                        width: parent.width
+                        dockEdges: topBarLoader.item?.dockEdges ?? Qt.point(width, width)
+                    }
+
                     Item {
                         id: opaqueDrawerSurface
                         anchors.fill: parent
@@ -136,11 +150,19 @@ Variants {
                             width: wrapper.width
                             height: wrapper.height
                         }
+                    }
+
+                    // The top bar supplies its own material. Keep the dock's shadow
+                    // and hidden-frame bridge below it, including at partial height.
+                    Item {
+                        anchors.fill: parent
+                        anchors.topMargin: bar.topInset
+                        clip: bar.topLayout
 
                         Dashboard.Background {
+                            id: dashboardPlate
                             wrapper: panels.dashboard
-                            x: (opaqueDrawerSurface.width - wrapper.width) / 2
-                            y: 0
+                            x: opaqueDrawerSurface.x + (opaqueDrawerSurface.width - wrapper.width) / 2
                             width: wrapper.width
                             height: wrapper.height
                         }
@@ -168,9 +190,25 @@ Variants {
                         panels: panels
                         bar: bar
 
+                        MouseArea {
+                            id: outsidePress
+                            anchors.fill: parent
+                            enabled: win.dashboardModal
+                            onPressed: event => {
+                                const panel = panels.dashboard;
+                                if (!panel.contains(panel.mapFromItem(outsidePress, event.x, event.y)))
+                                    panel.setPointerOpen(false);
+                            }
+                        }
+
                         Panels {
                             id: panels
                             trayAnchor: topBarLoader.item?.trayAnchor ?? 0
+                            trayListItems: topBarLoader.item?.trayListItems ?? []
+                            inlineMenuItem: topBarLoader.item?.menuItem ?? null
+
+                            audioAnchor: topBarLoader.item?.audioAnchor ?? 0
+                            dashboardHandleActive: topBarLoader.item?.dashboardHandleActive ?? false
 
                             screen: scope.modelData
                             visibilities: visibilities
@@ -200,8 +238,32 @@ Variants {
                         height: bar.topInset
                         active: bar.topLayout
                         sourceComponent: TopBar {
+                            id: topBar
                             screen: scope.modelData
                             visibilities: scope.visibilities
+                            onBackgroundPressed: if (win.dashboardModal) panels.dashboard.setPointerOpen(false)
+                            Dashboard.PullHandle {
+                                id: handle
+                                readonly property real room: topBar.dashboardGap.y - topBar.dashboardGap.x
+                                width: Math.max(0, Math.min(72, room))
+                                height: parent.height
+                                x: Math.max(topBar.dashboardGap.x, Math.min((parent.width - width) / 2, topBar.dashboardGap.y - width))
+                                visible: Config.dashboard.enabled && width >= 28
+                                threshold: Config.dashboard.dragThreshold
+                                description: scope.visibilities.dashboard ? qsTr("Hide dashboard") : qsTr("Show dashboard")
+                                onTapped: panels.dashboard.setPointerOpen(!scope.visibilities.dashboard)
+                                onPulled: down => panels.dashboard.setPointerOpen(down)
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: Math.min(24, parent.width); height: 3; radius: 1.5
+                                    color: handle.containsMouse || scope.visibilities.dashboard ? Colours.palette.m3onSurface : Colours.palette.m3outline
+                                }
+                            }
+                            readonly property bool dashboardHandleActive: handle.containsMouse || handle.pressed
+                            // Restore the outline once the retracting plate no longer paints a pixel.
+                            dockEdges: Math.round(dashboardPlate.height * (Window.window?.devicePixelRatio ?? 1)) > 0
+                                ? Qt.point(dashboardPlate.x - dashboardPlate.dockOverhang, dashboardPlate.x + dashboardPlate.width + dashboardPlate.dockOverhang)
+                                : Qt.point(width, width)
                         }
                     }
                 }
@@ -220,10 +282,15 @@ Variants {
                 property bool dashboard
                 property bool utilities
                 property bool trayOverflow
+                readonly property bool usageSelected: dashboard && panels.dashboard.expanded && panels.dashboard.state.currentTab === panels.dashboard.usageTab
+                property bool audio
                 property string keyboardDrawer: ""
                 property bool changingDrawer: false
-                readonly property var enabledDrawers: ({ launcher: Config.launcher.enabled, session: Config.session.enabled, dashboard: Config.dashboard.enabled, utilities: true, trayOverflow: !!topBarLoader.item?.trayAvailable })
+                readonly property var enabledDrawers: ({ launcher: Config.launcher.enabled, session: Config.session.enabled, dashboard: Config.dashboard.enabled, utilities: true, trayOverflow: !!topBarLoader.item?.trayAvailable, audio: !!topBarLoader.item && Config.bar.status.showAudio })
                 readonly property string keyboardOwner: DrawerState.keyboardOwner(this, enabledDrawers)
+
+                function toggleTrayApps(): void { topBarLoader.item?.toggleTrayList(false); }
+                function toggleUsage(): void { panels.dashboard.toggleUsage(); }
 
                 function setDrawer(drawer: string, open: bool, intent: string): void {
                     DrawerState.setDrawer(this, enabledDrawers, drawer, open, intent, Visibilities.claimKeyboard);
@@ -240,7 +307,12 @@ Variants {
                 onSessionChanged: DrawerState.changed(this, enabledDrawers, "session", Visibilities.claimKeyboard)
                 onDashboardChanged: DrawerState.changed(this, enabledDrawers, "dashboard", Visibilities.claimKeyboard)
                 onUtilitiesChanged: DrawerState.changed(this, enabledDrawers, "utilities", Visibilities.claimKeyboard)
-                onTrayOverflowChanged: DrawerState.changed(this, enabledDrawers, "trayOverflow", Visibilities.claimKeyboard)
+                onTrayOverflowChanged: {
+                    if (!trayOverflow && topBarLoader.item) topBarLoader.item.menuItem = null;
+                    DrawerState.changed(this, enabledDrawers, "trayOverflow", Visibilities.claimKeyboard);
+                }
+
+                onAudioChanged: DrawerState.changed(this, enabledDrawers, "audio", Visibilities.claimKeyboard)
                 Component.onDestruction: Visibilities.unload(scope.screenName, this)
 
                 Component.onCompleted: {

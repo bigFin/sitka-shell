@@ -1,0 +1,8 @@
+{
+  "general": { "theme": "OsakaJade" },
+  "bar": { "layout": "top" },
+  "appearance": {
+    "transparency": { "mode": "transparent", "base": 0.78, "layers": 0.92, "scrim": 0.42 },
+    "dithering": { "enabled": true, "intensity": 0.13, "pixelSize": 1 }
+  }
+}

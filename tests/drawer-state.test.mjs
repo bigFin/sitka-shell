@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const logic = vm.createContext({});
 vm.runInContext(source('utils/scripts/drawerState.js').replace(/^\.pragma library\s*/, ''), logic);
-const enabled = { launcher: true, session: true, dashboard: true, utilities: true, trayOverflow: true };
+const enabled = { launcher: true, session: true, dashboard: true, utilities: true, trayOverflow: true, audio: true };
 function state() {
     const s = { keyboardDrawer: '', changingDrawer: false };
     // Mirror Drawers.qml's derived property used by the shipped IPC handler.
@@ -97,6 +97,27 @@ test('tray overflow uses the screen-local drawer owner and yields to Utilities',
     assert.equal(b.keyboardOwner, '');
 });
 
+test('quota has no drawer or keyboard ownership separate from the dashboard', () => {
+    const a = state(), b = state(), screens = new Map([['A', a], ['B', b]]);
+    const open = (s, name) => logic.setDrawer(s, enabled, name, true, 'explicit', owner => logic.claimKeyboard(screens, owner));
+    open(a, 'utilities');
+    open(b, 'trayOverflow');
+    open(b, 'quota');
+    assert.equal(b.keyboardOwner, 'trayOverflow', 'quota is an IPC alias, never a focus owner');
+    open(b, 'dashboard');
+    assert.equal(b.keyboardOwner, 'dashboard');
+    assert.equal(b.trayOverflow, false);
+    assert.equal(a.dashboard, false);
+    assert.equal(a.utilities, true);
+    assert.equal(a.keyboardOwner, '');
+    open(b, 'launcher');
+    assert.equal(b.dashboard, false);
+    open(b, 'dashboard');
+    logic.changed(b, {...enabled, dashboard: false}, 'dashboard');
+    assert.equal(b.dashboard, false);
+    assert.equal(b.keyboardOwner, '');
+});
+
 test('disabled panels neither open nor retain exclusive focus', () => {
     const s = state(), off = { ...enabled, dashboard: false };
     logic.setDrawer(s, off, 'dashboard', true, 'explicit');
@@ -119,6 +140,13 @@ test('shipped IPC has no-screen behavior and explicit opening', () => {
     assert.equal(context.list(), '');
     context.toggle('dashboard');
     active = state();
+    let usageCalls = 0;
+    active.toggleUsage = () => usageCalls++;
+    active.usageSelected = false;
+    assert.ok(!context.list().split('\n').includes('usageSelected'));
+    context.toggle('quota');
+    assert.equal(usageCalls, 1);
+    assert.equal(active.keyboardOwner, '');
     active.setDrawer = (drawer, open, intent) => logic.setDrawer(active, enabled, drawer, open, intent);
     context.toggle('dashboard');
     assert.equal(active.keyboardDrawer, 'dashboard');
@@ -138,6 +166,7 @@ test('shipped Interactions leave handler cannot dismiss an explicit dashboard', 
     s.dashboard = true;
     vm.runInNewContext(body, {
         containsMouse: false, osdShortcutActive: false, utilitiesShortcutActive: false,
+        panels: { utilities: { choosing: false } },
         visibilities: s, osdHovered: false, popouts: { currentName: '' },
         Config: { bar: { revealMode: 'hover' } }, bar: {}
     });

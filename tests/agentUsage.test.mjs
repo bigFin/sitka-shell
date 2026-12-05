@@ -41,6 +41,8 @@ const { appendFileSync, existsSync } = require('node:fs');
 const { createInterface } = require('node:readline');
 const launches = process.env.TRACE + '.pids', firstSession = !existsSync(launches);
 appendFileSync(launches, process.pid + '\\n');
+// Validate the shipped argv before answering RPC, just like the real CLI.
+require('node:assert/strict').deepEqual(process.argv.slice(2), ['-s', 'read-only', '-a', 'never', 'app-server']);
 let rejected = false, initialized = false, reads = 0, stalledId;
 createInterface({ input: process.stdin }).on('line', line => {
     const { id, method } = JSON.parse(line);

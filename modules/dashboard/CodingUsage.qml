@@ -5,228 +5,113 @@ import qs.services
 import "../../config"
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 
-ColumnLayout {
+Flickable {
     id: root
 
-    width: 760
-    spacing: Config.appearance.spacing.large
+    required property real availableWidth
+    required property real availableHeight
     property bool active: false
-    property bool viewRegistered: false
+    implicitWidth: Math.min(760, Math.max(0, availableWidth))
+    implicitHeight: Math.min(body.implicitHeight, Math.max(0, availableHeight))
+    contentWidth: width
+    contentHeight: body.implicitHeight
+    flickableDirection: Flickable.VerticalFlick
+    boundsBehavior: Flickable.StopAtBounds
+    clip: true
+    Controls.ScrollBar.vertical: Controls.ScrollBar { id: scrollBar }
+    onActiveChanged: if (!active) contentY = 0
 
-    function updateViewRegistration(): void {
-        if (active === viewRegistered)
-            return;
-        viewRegistered = active;
-        if (active)
-            AgentUsage.addView();
-        else
-            AgentUsage.removeView();
+    function scrollKey(key: int): bool {
+        const delta = key === Qt.Key_PageDown ? height : key === Qt.Key_PageUp ? -height
+            : key === Qt.Key_Down ? 32 : key === Qt.Key_Up ? -32 : 0;
+        if (!delta || !active) return false;
+        contentY = Math.max(0, Math.min(contentHeight - height, contentY + delta));
+        return true;
     }
 
-    Component.onCompleted: updateViewRegistration()
-    Component.onDestruction: {
-        if (viewRegistered)
-            AgentUsage.removeView();
-    }
-    onActiveChanged: updateViewRegistration()
-
-    function formatDuration(milliseconds: real): string {
-        const minutes = Math.max(0, Math.floor(milliseconds / 60000));
-        const days = Math.floor(minutes / 1440);
-        const hours = Math.floor(minutes / 60) % 24;
-        const mins = minutes % 60;
-        if (days > 0)
-            return qsTr("%1d %2h").arg(days).arg(hours);
-        if (hours > 0)
-            return qsTr("%1h %2m").arg(hours).arg(mins);
-        return qsTr("%1m").arg(mins);
-    }
-
-    function resetLabel(provider: var): string {
-        if (provider.resetsAt > 0) {
-            const reset = new Date(provider.resetsAt);
-            const absolute = Qt.formatDateTime(reset, "ddd, MMM d · h:mm AP");
-            return qsTr("Resets %1 · in %2").arg(absolute).arg(formatDuration(provider.resetsAt - Date.now()));
+    Loader {
+        active: root.active && root.visible && !!root.Window.window?.visible && details.enabledProviders
+        sourceComponent: QtObject {
+            Component.onCompleted: AgentUsage.openDetails()
+            Component.onDestruction: AgentUsage.removeView()
         }
-        return provider.resetText || qsTr("Reset time unavailable");
-    }
-
-    function usageColour(usedPercent: real): color {
-        if (usedPercent >= 90)
-            return Colours.palette.m3error;
-        if (usedPercent >= 70)
-            return Colours.palette.m3tertiary;
-        return Colours.palette.m3primary;
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Config.appearance.spacing.large
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Config.appearance.spacing.smaller
-
-            StyledText {
-                text: qsTr("Coding agent usage")
-                color: Colours.palette.m3onSurface
-                font.pointSize: Config.appearance.font.size.extraLarge
-                font.weight: 600
-            }
-
-            StyledText {
-                text: AgentUsage.lastUpdatedMs > 0
-                    ? qsTr("Updated %1 · refreshes every minute while this tab is open").arg(Qt.formatTime(new Date(AgentUsage.lastUpdatedMs), Locale.ShortFormat))
-                    : qsTr("Waiting for provider data · refreshes while this tab is open")
-                color: Colours.palette.m3onSurfaceVariant
-                font.pointSize: Config.appearance.font.size.small
-            }
-        }
-
-        StyledRect {
-            implicitWidth: refreshLabel.implicitWidth + Config.appearance.padding.large * 2
-            implicitHeight: refreshLabel.implicitHeight + Config.appearance.padding.normal * 2
-            color: Colours.tPalette.m3surfaceContainerHigh
-            radius: Config.appearance.rounding.full
-
-            StyledText {
-                id: refreshLabel
-
-                anchors.centerIn: parent
-                text: AgentUsage.loading ? qsTr("Refreshing…") : qsTr("Refresh")
-                color: Colours.palette.m3onSurface
-                font.weight: 500
-            }
-
-            StateLayer {
-                disabled: AgentUsage.loading
-                radius: parent.radius
-                onClicked: AgentUsage.refresh()
-            }
-        }
-    }
-
-    Repeater {
-        model: AgentUsage.providers
-
-        delegate: StyledRect {
-            id: quota
-
-            required property var modelData
-
-            Layout.fillWidth: true
-            implicitHeight: quotaContent.implicitHeight + Config.appearance.padding.large * 2
-            color: Colours.tPalette.m3surfaceContainer
-            radius: Config.appearance.rounding.small
-
-            ColumnLayout {
-                id: quotaContent
-
-                anchors.fill: parent
-                anchors.margins: Config.appearance.padding.large
-                spacing: Config.appearance.spacing.normal
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Config.appearance.spacing.large
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Config.appearance.spacing.smaller
-
-                        StyledText {
-                            text: quota.modelData.name
-                            color: Colours.palette.m3onSurface
-                            font.pointSize: Config.appearance.font.size.large
-                            font.weight: 600
-                        }
-
-                        StyledText {
-                            visible: quota.modelData.plan.length > 0
-                            text: quota.modelData.plan
-                            color: Colours.palette.m3onSurfaceVariant
-                            font.pointSize: Config.appearance.font.size.small
-                        }
-                    }
-
-                    ColumnLayout {
-                        spacing: 0
-
-                        StyledText {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("%1%").arg(Math.round(100 - quota.modelData.usedPercent))
-                            color: root.usageColour(quota.modelData.usedPercent)
-                            font.family: Config.appearance.font.family.mono
-                            font.pointSize: Config.appearance.font.size.extraLarge
-                            font.weight: 600
-                        }
-
-                        StyledText {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("remaining")
-                            color: Colours.palette.m3onSurfaceVariant
-                            font.pointSize: Config.appearance.font.size.small
-                        }
-                    }
-                }
-
-                StyledRect {
-                    Layout.fillWidth: true
-                    implicitHeight: 10
-                    color: Colours.tPalette.m3surfaceContainerHigh
-                    radius: Config.appearance.rounding.full
-                    clip: true
-
-                    StyledRect {
-                        width: parent.width * quota.modelData.usedPercent / 100
-                        height: parent.height
-                        color: root.usageColour(quota.modelData.usedPercent)
-                        radius: parent.radius
-
-                        Behavior on width {
-                            Anim {}
-                        }
-                    }
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: root.resetLabel(quota.modelData)
-                    color: Colours.palette.m3onSurfaceVariant
-                    font.pointSize: Config.appearance.font.size.small
-                }
-            }
-        }
-    }
-
-    StyledText {
-        Layout.fillWidth: true
-        visible: AgentUsage.providers.length === 0 && AgentUsage.loading
-        text: qsTr("Refreshing provider data…")
-        color: Colours.palette.m3onSurfaceVariant
-        horizontalAlignment: Text.AlignHCenter
     }
 
     ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Config.appearance.spacing.small
-        visible: AgentUsage.codexError.length > 0 || AgentUsage.claudeError.length > 0
+        id: body
+        width: Math.max(0, root.width - scrollBar.implicitWidth)
+        spacing: Config.appearance.spacing.normal
 
-        StyledText {
+        RowLayout {
             Layout.fillWidth: true
-            visible: AgentUsage.codexError.length > 0
-            text: qsTr("Codex: %1").arg(AgentUsage.codexError)
-            color: Colours.palette.m3error
-            wrapMode: Text.Wrap
+            StyledText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: qsTr("Coding agent usage")
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.Heading
+                Accessible.name: text
+                font.family: Colours.sunTopDrawer ? Config.appearance.font.family.mono : Config.appearance.font.family.sans
+                font.pointSize: Colours.sunTopDrawer ? Config.appearance.font.size.larger : Config.appearance.font.size.extraLarge
+                font.weight: Font.DemiBold
+            }
+            Controls.Button {
+                id: refresh
+                enabled: root.active && details.enabledProviders && !AgentUsage.loading
+                text: AgentUsage.loading ? qsTr("Refreshing…") : qsTr("Refresh")
+                onClicked: AgentUsage.refresh()
+                onActiveFocusChanged: if (activeFocus) root.contentY = 0
+                contentItem: StyledText {
+                    text: refresh.text
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: StyledRect {
+                    color: Colours.tPalette.m3surfaceContainerHigh
+                    radius: Config.appearance.rounding.small
+                    border.width: refresh.visualFocus || refresh.hovered ? 1 : 0
+                    border.color: Colours.palette.m3outline
+                }
+            }
         }
-
         StyledText {
             Layout.fillWidth: true
-            visible: AgentUsage.claudeError.length > 0
-            text: qsTr("Claude: %1").arg(AgentUsage.claudeError)
-            color: Colours.palette.m3error
             wrapMode: Text.Wrap
+            text: AgentUsage.lastUpdatedMs > 0
+                ? qsTr("Updated %1 · refreshes every minute while this tab is open").arg(Qt.formatTime(new Date(AgentUsage.lastUpdatedMs), Locale.ShortFormat))
+                : qsTr("Waiting for provider data · refreshes while this tab is open")
+            visible: details.enabledProviders
+            Accessible.name: text
+            color: Colours.palette.m3onSurfaceVariant
+            font.pointSize: Config.appearance.font.size.small
+        }
+        QuotaDetails { id: details; Layout.fillWidth: true; insetLead: Colours.instrumentTop }
+        Repeater {
+            model: ["codex", "claude", "antigravity"]
+            delegate: StyledText {
+                required property string modelData
+                readonly property string error: AgentUsage[modelData + "Error"]
+                Layout.fillWidth: true
+                visible: !!error
+                text: qsTr("%1: %2").arg(({codex: "Codex", claude: "Claude", antigravity: "Antigravity"})[modelData]).arg(error)
+                wrapMode: Text.Wrap
+                Accessible.name: text
+                color: Colours.palette.m3error
+            }
+        }
+        Repeater {
+            model: AgentUsage.providers.filter(q => q.plan).map(q => q.name + ": " + q.plan).filter((p, i, all) => all.indexOf(p) === i)
+            delegate: StyledText {
+                required property string modelData
+                Layout.fillWidth: true
+                text: qsTr("Plan · %1").arg(modelData)
+                wrapMode: Text.Wrap
+                Accessible.name: text
+                color: Colours.palette.m3onSurfaceVariant
+                font.pointSize: Config.appearance.font.size.small
+            }
         }
     }
 }

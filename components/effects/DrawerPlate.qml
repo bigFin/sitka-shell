@@ -16,7 +16,12 @@ StyledRect {
     property bool topButtressesVisible: false
     readonly property real lipY: dockAtTop ? height - 1.5 : 1.5
     readonly property real shoulder: Math.max(2, effectiveFilletSize)
-    readonly property bool trimVisible: Colours.sunMaterial && visible && width >= 100 && height >= 20
+    // Ordinary drawers switch on their trim at 20px. For a short reveal,
+    // grow it with the plate once there is room for the inset lip and shadow.
+    property real trimRevealHeight: 0
+    readonly property real trimProgress: trimRevealHeight > 6 ? Math.min(1, Math.max(0, (height - 6) / (trimRevealHeight - 6))) : (height >= 20 ? 1 : 0)
+    property bool raisedTrim: true
+    readonly property bool trimVisible: Colours.sunMaterial && visible && raisedTrim && width >= 100 && trimProgress > 0
 
     color: Colours.tPalette.m3surface
     ditherRelief: Colours.sunMaterial ? (dockAtTop ? -1 : 1) : 0
@@ -51,10 +56,10 @@ StyledRect {
 
         sourceComponent: RectangularShadow {
             radius: root.shoulder
-            color: Qt.alpha(Colours.palette.m3shadow, 0.55)
-            blur: 15
-            spread: 3
-            offset.y: root.dockAtTop ? 5 : -5
+            color: Qt.alpha(Colours.palette.m3shadow, 0.55 * root.trimProgress)
+            blur: 15 * root.trimProgress
+            spread: 3 * root.trimProgress
+            offset.y: (root.dockAtTop ? 5 : -5) * root.trimProgress
         }
     }
 
@@ -65,6 +70,7 @@ StyledRect {
 
         sourceComponent: Shape {
             id: lip
+            opacity: root.trimProgress
 
             readonly property real elbowY: root.lipY + (root.dockAtTop ? -root.shoulder : root.shoulder)
             readonly property real insetY: root.lipY + (root.dockAtTop ? -2 : 2)

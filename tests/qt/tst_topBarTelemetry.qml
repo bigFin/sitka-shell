@@ -7,7 +7,7 @@ TestCase {
     name: "TopBarTelemetry"
     when: windowShown
     visible: true
-    width: 1440
+    width: 1920
     height: 100
 
     Component {
@@ -29,8 +29,9 @@ TestCase {
     QtObject {
         id: drawer
         property bool launcher
+        property bool quota
         property string request
-        function setDrawer(name, open, intent) { request = [name, open, intent].join(":"); launcher = open }
+        function setDrawer(name, open, intent) { request = [name, open, intent].join(":"); if (name === "quota") quota = open; else if (name === "launcher") launcher = open }
     }
     function test_optionalRoutes() {
         const first = createTemporaryObject(bar, testCase, {width: 1440, visibilities: drawer});
@@ -39,7 +40,7 @@ TestCase {
         compare(Config.bar.showQuickSettings, false);
         Config.bar.showTrayOverflow = true;
         verify(!key("trayKey"), "empty tray takes no space");
-        SystemTray.items.values = Array.from({length: 30}, (_, i) => ({title:"Item " + i}));
+        SystemTray.items.values = Array.from({length: 60}, (_, i) => ({title:"Item " + i}));
         verify(key("trayKey") && !key("settingsKey"));
         Config.bar.showTrayOverflow = false;
         Config.bar.showQuickSettings = true;
@@ -52,25 +53,97 @@ TestCase {
         key("trayKey").Accessible.pressAction();
         compare(drawer.request, "trayOverflow:true:explicit");
         const strip = first.children.find(child => child.count === 3);
-        let readingsOnly = false;
+
         for (let w = 1400; w >= 480; w -= 20) {
             first.width = w;
-            for (const row of first.children.filter(c => c.forceLayout && c.spacing > 0).reverse()) row.forceLayout();
+            wait(20);
             compare(strip.width, 90);
-            const controls = [strip, key("trayKey"), key("settingsKey"), label(first, "CPU —"), label(first, "RAM 75% stale"), label(first, "Mon  12:00")].filter(Boolean);
-            if (!key("trayKey") && !key("settingsKey") && SystemUsage.cpuRefs && SystemUsage.memoryRefs) readingsOnly = true;
+            const controls = [strip, key("settingsKey"), key("inline:Item 0"), key("trayKey"), label(first, "CPU —"), label(first, "MEM 75%*"), label(first, "12:00")].filter(Boolean);
             for (let i = 1; i < controls.length; i++) {
                 const a = controls[i-1], b = controls[i];
                 const right = a.mapToItem(first, a.width, 0).x, left = b.mapToItem(first, 0, 0).x;
                 verify(right <= left, `width ${w}: ${a.objectName || a.text} ends ${right}, ${b.objectName || b.text} starts ${left}`);
             }
         }
-        verify(!key("trayKey") && !key("settingsKey"));
-        verify(readingsOnly, "keys yielded before the readings");
+        verify(key("trayKey") && key("settingsKey"), "480px: keep both tray overflow and compact Quick Settings");
+        compare(key("settingsKey").width, 28);
         Config.bar.showTrayOverflow = Config.bar.showQuickSettings = false;
         Config.bar.telemetry.showCpu = Config.bar.telemetry.showMemory = false;
         SystemTray.items.values = [];
     }
+    function test_audioKey() {
+        const panel = createTemporaryObject(bar, testCase, {width: 640, visibilities: drawer});
+        compare(Config.bar.status.showAudio, false);
+        verify(!panel.audioAvailable && !Config.bar.showQuickSettings);
+        try {
+            Config.bar.status.showAudio = true;
+            const key = findChild(panel, "audioKey");
+            verify(key && panel.audioAvailable);
+            compare(key.Accessible.name, "Sound output: unavailable");
+            Audio.sink = {ready:true, audio:{}, description:"Desk speakers"}; Audio.volume = 0.42;
+            compare(key.Accessible.name, "Sound output: Desk speakers, 42%");
+            Audio.muted = true;
+            compare(key.Accessible.name, "Sound output: Desk speakers, Muted");
+            key.Accessible.pressAction(); compare(drawer.request, "audio:true:explicit");
+            panel.width = 230;
+            tryCompare(panel, "audioAvailable", false);
+            compare(panel.children.find(c => c.count === 3).width, 90);
+        } finally {
+            Config.bar.status.showAudio = false; Audio.sink = null; Audio.muted = false;
+        }
+    }
+    Component { id: notifier; TestNotifier {} }
+    function test_groupedPanel() {
+        const first = createTemporaryObject(bar, testCase, {width:1920, visibilities:drawer});
+        const items = ["Hex", "Hokum", "Network", "Bluetooth"].map(title => createTemporaryObject(notifier, testCase, {title}));
+        const inline = name => findChild(first, "inline:" + name);
+        const edge = (item, x = 0) => item.mapToItem(first, x, 0).x;
+        try {
+            SystemTray.items.values = items;
+            Config.bar.showTrayOverflow = true;
+            Config.bar.showQuota = true;
+            Config.bar.telemetry.showCpu = Config.bar.telemetry.showMemory = Config.bar.telemetry.showBattery = true;
+            const dev = UPower.displayDevice;
+            dev.ready = dev.isPresent = dev.isLaptopBattery = true;
+            dev.state = UPowerDeviceState.Discharging; dev.percentage = 0.73;
+            tryVerify(() => !!inline("Hex")?.visible, 500, "registered applications are inline");
+            for (const item of items) compare(inline(item.title).Accessible.name, item.title);
+            verify(!findChild(first, "trayKey").visible);
+            verify(first.quotaAvailable);
+            wait(40);
+            mouseClick(inline("Hex")); mouseClick(inline("Network"),12,12,Qt.MiddleButton);
+            inline("Bluetooth").forceActiveFocus(); keyClick(Qt.Key_Return);
+            compare([items[0].primaryCount,items[2].secondaryCount,items[3].primaryCount], [1,1,1]);
+            const cpu = label(first,"CPU —"), ram = label(first,"MEM 75%*");
+            const bat = label(first,"73%"), time = label(first,"12:00"), date = label(first,"Mon, Jan 2");
+            verify(cpu && ram && bat && time && date);
+            compare(ram.Accessible.name, "MEM 75% stale");
+            const gap = edge(ram)-edge(cpu,cpu.width);
+            verify(gap >= 0 && gap < edge(bat)-edge(ram,ram.width));
+            verify(time.font.weight > date.font.weight);
+            const clockX = edge(time), ramX = edge(ram);
+            SystemUsage.cpuState = ({available:true,stale:false}); SystemUsage.cpuPerc = 1;
+            compare(edge(ram),ramX); compare(edge(time),clockX);
+            first.width = 640; Config.bar.showQuickSettings = true;
+            SystemTray.items.values = items.concat(Array.from({length:20},(_,i)=>({title:"Extra"+i,icon:""})));
+            tryVerify(() => findChild(first,"trayKey").visible);
+            verify(first.hiddenTrayItems.length > 0);
+            verify(first.quotaAvailable);
+            const cap = findChild(first,"quotaKey");
+            verify(edge(cap) >= 0);
+            tryVerify(() => edge(cap, cap.width) <= edge(inline("Hex")));
+            verify(!inline(first.hiddenTrayItems[0].title)?.visible);
+            verify(label(first,"73%") && time.visible && !date.visible);
+            compare(first.children.find(c=>c.count===3).width,90);
+        } finally {
+            Config.bar.showQuota = false;
+            Config.bar.showTrayOverflow = Config.bar.showQuickSettings = false;
+            Config.bar.telemetry.showCpu = Config.bar.telemetry.showMemory = Config.bar.telemetry.showBattery = false;
+            SystemTray.items.values = []; UPower.displayDevice.isPresent = false;
+            SystemUsage.cpuState = ({available:false,stale:false}); SystemUsage.cpuPerc = 0;
+        }
+    }
+
     function test_launcherLogo() {
         const first = createTemporaryObject(bar, testCase, {visibilities: drawer});
         const key = first.children.find(child => child.Accessible.name === "Open launcher");
@@ -104,7 +177,6 @@ TestCase {
         verify(!key.visible);
         compare(key.width, 0);
         Config.launcher = ({enabled:true});
-
     }
     function test_codexWeekly() {
         const first = createTemporaryObject(bar, testCase);
@@ -122,9 +194,9 @@ TestCase {
         verify(label(first, "Codex 100% left"));
         compare(dial.remainingPercent, 100);
         AgentUsage.codexWeeklyQuota = ({usedPercent: 43.25, resetsAt: null});
-        verify(label(first, "Codex 56.75% left"));
+        verify(label(first, "Codex 57% left"));
         compare(dial.remainingPercent, 56.75);
-        compare(meter.Accessible.name, "Codex weekly: 56.75% left");
+        compare(meter.Accessible.name, "Codex weekly: 57% left");
         AgentUsage.codexWeeklyQuota = ({usedPercent: 89.9});
         compare(dial.sweepInk, dial.ink);
         AgentUsage.codexWeeklyQuota = ({usedPercent: 90});
@@ -175,41 +247,37 @@ TestCase {
         AgentUsage.claudeQuota = ({usedPercent: 10, resetText:"Resets Fri 9am"});
         Config.bar.telemetry.showClaudeWeekly = true;
         tryVerify(() => !!label(first, "Claude 90% left · Resets Fri 9am"));
-        let bothCompact = false, sawCompact = false, sawBatteryOnly = false;
-        for (let w = 1000; w >= 450; w -= 20) {
+        let bothCompact = false, sawCompact = false, sawBatteryOnly = false, sawQuotaWithoutStats = false;
+        for (let w = 1000; w >= 340; w -= 20) {
             first.width = w;
-            first.children.find(child => child.forceLayout && child.spacing === 12).forceLayout();
+            wait(20); // Settle both nested positioners after the visibility changes.
+            const pinned = [AgentUsage.codexRefs, AgentUsage.claudeRefs];
+            Config.bar.showQuota = true;
+            compare([AgentUsage.codexRefs, AgentUsage.claudeRefs], pinned);
+            Config.bar.showQuota = false;
             compare(strip.width, 90);
-            // Adding both keys must not change any existing instrument's caption or position.
-            const instruments = () => first.children.find(c => c.forceLayout && c.spacing === 12).children
-                .filter(c => c.visible && c.width > 0).map(c => [c.item?.text || c.text, c.mapToItem(first, 0, 0).x, c.width]);
-            const without = instruments();
-            SystemTray.items.values = [{}];
-            Config.bar.showQuickSettings = Config.bar.showTrayOverflow = true;
-            compare(instruments(), without);
-            Config.bar.showQuickSettings = Config.bar.showTrayOverflow = false;
-            SystemTray.items.values = [];
-            const bat = label(first, "73% −11.7W");
+            const bat = label(first, "73%");
             const weekly = label(first, compact) || label(first, detail);
             if (weekly) {
+                if (!SystemUsage.cpuRefs && !SystemUsage.memoryRefs) sawQuotaWithoutStats = true;
                 verify(bat);
                 verify(strip.x + strip.width + 8 <= bat.mapToItem(first, 0, 0).x);
                 const batteryEnd = bat.mapToItem(first, bat.width, 0).x;
                 const quotaStart = weekly.mapToItem(first, 0, 0).x;
                 verify(batteryEnd < quotaStart, `width ${w}: battery ends ${batteryEnd}, quota starts ${quotaStart}`);
                 if (weekly.text === compact) {
-                    compare(caption.text, compact);
+                    verify(weekly.children.some(c => c.visible && c.font && c.text === compact));
                     compare(weekly.Accessible.name, name);
                     sawCompact = true;
                 }
                 if (weekly.text === compact && label(first, "Claude 90% left")) bothCompact = true;
             } else if (bat) {
+                compare(SystemUsage.cpuRefs + SystemUsage.memoryRefs, 0);
                 sawBatteryOnly = true;
-                counts(1, 1);
                 compare(AgentUsage.codexRefs, 0);
             }
         }
-        verify(sawCompact && sawBatteryOnly, "drop reset, then weekly, before existing telemetry");
+        verify(sawCompact && sawQuotaWithoutStats && sawBatteryOnly, "passive loads yield before pinned quota and battery");
         verify(bothCompact, "both providers fit before either reset caption");
         first.width = 1250;
         tryCompare(AgentUsage, "codexRefs", 1);
@@ -296,21 +364,21 @@ TestCase {
         dev.isLaptopBattery = true;
         verify(label(first, "—")); // Unknown state and default numeric fields.
         dev.state = UPowerDeviceState.Empty;
-        verify(label(first, "0% empty"));
+        verify(label(first, "0%") && reading.Accessible.name.includes("empty"));
         compare(gauge.level, 0);
         dev.state = UPowerDeviceState.Charging;
-        verify(label(first, "— charge")); // Optional Percentage also defaults to 0 in Quickshell.
+        verify(label(first, "—") && reading.Accessible.name.includes("charge")); // Unknown is not zero.
         compare(gauge.level, -1);
         UPower.onBattery = false;
         compare(gauge.pluggedIn, true);
         dev.percentage = 0.73;
         dev.changeRate = 11.7;
         dev.state = UPowerDeviceState.Charging;
-        verify(label(first, "73% +11.7W"));
+        verify(label(first, "73%") && reading.Accessible.name.includes("+11.7W"));
         verify(reading.Accessible.name.includes("AC power") && reading.Accessible.name.includes("charge"));
         UPower.onBattery = true;
         dev.state = UPowerDeviceState.Discharging;
-        verify(label(first, "73% −11.7W"));
+        verify(label(first, "73%") && reading.Accessible.name.includes("−11.7W"));
         compare(gauge.level, 0.73);
         compare(gauge.pluggedIn, false);
         verify(reading.Accessible.name.includes("73% drain") && !reading.Accessible.name.includes("AC power"));
@@ -325,12 +393,12 @@ TestCase {
         dev.state = UPowerDeviceState.Discharging;
         dev.percentage = 0.73;
         dev.changeRate = 0; // UPower cannot distinguish an unsupported rate from zero.
-        verify(label(first, "73% drain"));
+        verify(label(first, "73%") && reading.Accessible.name.includes("drain"));
         dev.percentage = NaN;
-        verify(label(first, "— drain"));
+        verify(label(first, "—") && reading.Accessible.name.includes("drain"));
         dev.percentage = 1;
         dev.state = UPowerDeviceState.FullyCharged;
-        verify(label(first, "100% full"));
+        verify(label(first, "100%") && reading.Accessible.name.includes("full"));
         UPower.onBattery = false;
         compare(gauge.pluggedIn, true);
         verify(reading.Accessible.name.includes("AC power"));
@@ -341,12 +409,12 @@ TestCase {
         };
         tryVerify(() => prongs().every(r => r > 0.4));
         dev.state = UPowerDeviceState.PendingCharge;
-        verify(label(first, "100% hold") && gauge.pluggedIn);
+        verify(label(first, "100%") && reading.Accessible.name.includes("hold") && gauge.pluggedIn);
         UPower.onBattery = true;
         tryVerify(() => prongs().every(r => r < 0.1));
         dev.state = UPowerDeviceState.FullyCharged;
         const other = createTemporaryObject(bar, testCase);
-        verify(label(other, "100% full"));
+        verify(label(other, "100%"));
         compare(Probe.deviceStarts, 1);
         counts(0, 0); // Neither screen leases polled CPU or RAM domains.
         first.width = 238;
@@ -354,11 +422,11 @@ TestCase {
         verify(label(first, "12:00"));
         tryCompare(first.children.find(child => child.count === 3), "width", 90);
         first.width = 900;
-        verify(label(first, "100% full"));
+        verify(label(first, "100%"));
         other.visible = false;
         tryVerify(() => !findChild(other, "batteryReading"));
         dev.isPresent = false;
-        verify(!label(first, "100% full"));
+        verify(!label(first, "100%"));
         // Absence shouldn't change CPU placement or the clock/workspace fit.
         Config.bar.telemetry.showCpu = true;
         first.width = 410;
@@ -367,7 +435,7 @@ TestCase {
         tryCompare(first.children.find(child => child.count === 3), "width", 90);
         dev.isPresent = true;
         counts(1, 0);
-        tryVerify(() => !findChild(first, "batteryReading"));
+        tryVerify(() => !!label(first, "100%"));
         Config.bar.telemetry.showCpu = false;
         Config.bar.telemetry.showBattery = false;
         tryVerify(() => !findChild(first, "batteryReading"));
@@ -386,14 +454,14 @@ TestCase {
         verify(label(first, "CPU 0%"));
         Config.bar.telemetry.showMemory = true;
         counts(1, 1);
-        verify(label(first, "RAM 75% stale"));
+        verify(label(first, "MEM 75%*"));
         const other = createTemporaryObject(bar, testCase);
         counts(2, 2);
         other.visible = false;
         counts(1, 1);
         first.width = 238; // Three workspace buttons still fit beside the short clock.
         counts(0, 0);
-        verify(!label(first, "CPU 0%") && !label(first, "RAM 75% stale"));
+        verify(!label(first, "CPU 0%") && !label(first, "MEM 75%*"));
         verify(label(first, "12:00"));
         const strip = first.children.find(child => child.count === 3);
         verify(strip);
@@ -402,12 +470,28 @@ TestCase {
         counts(1, 1);
         Config.bar.telemetry.showCpu = false;
         counts(0, 1);
-        verify(!label(first, "CPU 0%") && label(first, "RAM 75% stale"));
+        verify(!label(first, "CPU 0%") && label(first, "MEM 75%*"));
         other.visible = true;
         counts(0, 2);
         first.destroy();
         counts(0, 1);
         other.destroy();
         counts(0, 0);
+    }
+
+    function test_dashboardDockOutline() {
+        const panel = createTemporaryObject(bar, testCase);
+        const row = panel.height - 1;
+        const outline = Colours.palette.m3outline;
+        function inkAt(x, ink) { return Qt.colorEqual(grabImage(panel).pixel(x, row), ink); }
+        tryVerify(() => inkAt(380, outline));
+        panel.dockEdges = Qt.point(320, 440);
+        tryVerify(() => inkAt(380, Colours.tPalette.m3surface));
+        verify(inkAt(319, outline));
+        verify(inkAt(320, Colours.tPalette.m3surface));
+        verify(inkAt(439, Colours.tPalette.m3surface));
+        verify(inkAt(440, outline));
+        panel.dockEdges = Qt.point(panel.width, panel.width);
+        tryVerify(() => inkAt(380, outline));
     }
 }

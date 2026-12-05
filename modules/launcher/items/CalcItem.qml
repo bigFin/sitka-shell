@@ -22,7 +22,8 @@ Item {
     anchors.left: parent?.left
     anchors.right: parent?.right
 
-    StateLayer {
+    ResultStateLayer {
+        selected: root.ListView.isCurrentItem
         radius: Config.appearance.rounding.full
 
         function onClicked(): void {
@@ -63,6 +64,7 @@ Item {
         }
 
         StyledRect {
+            dithered: !Colours.instrumentTop
             color: Colours.palette.m3tertiary
             radius: Config.appearance.rounding.normal
             clip: true
@@ -74,6 +76,7 @@ Item {
 
             StateLayer {
                 id: stateLayer
+                dithered: !Colours.instrumentTop
 
                 color: Colours.palette.m3onTertiary
 

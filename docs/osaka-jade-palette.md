@@ -1,0 +1,5 @@
+# Osaka Jade Transparent (private preview)
+
+[Osaka Jade](https://github.com/Justikun/omarchy-osaka-jade-theme) was created by Justin Lowry. This mapping uses [Omarchy’s shipped colors.toml](https://github.com/omacom/omarchy-osaka-jade-theme/blob/bc18781cdd0102f86cbc3e82c6bd6d420c8025b9/colors.toml), SHA-256 `4e6b6f1c49e38dfad7a248a9a0e456f4bfb84752837bc0dcd79c7e88ae2aaa7c`. No upstream wallpaper, icons, or applications are included.
+
+`OsakaJade` selects the palette. `osaka-jade-transparent.json` additionally sets top layout and Sitka’s existing transparency and ordered-texture options. The green-black background (`#111c18`) is the case. The jade accent (`#509475`) is trim; bright green (`#63b07a`) distinguishes the active workspace on glass. Selection uses the green-black well and `#32473B` backing. Parchment (`#C1C497`) and light foreground (`#D6D5BC`) are the print; bright cyan (`#8CD3CB`) marks selection, and bright yellow (`#E5C736`) marks low quota. The transparent material is a Sitka adaptation, not an upstream terminal opacity setting. The search field, instrument inserts and authentication prompt backing remain solid. No defaults change.

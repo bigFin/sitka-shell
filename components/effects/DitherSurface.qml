@@ -1,5 +1,6 @@
 import QtQuick
 import Sitka
+import qs.services
 import "../../config"
 
 // A fill, not a filter on a control. It never captures child text or icons.
@@ -7,6 +8,7 @@ Item {
     id: root
 
     property bool active: true
+    property bool caseTexture: false
     property color color: "transparent"
     property vector4d cornerSizes: Qt.vector4d(0, 0, 0, 0)
     // -2: empty corner, -1: square, 0: circle, 1: chamfer, 2: quadratic fillet.
@@ -23,7 +25,7 @@ Item {
         id: shaderLoader
         anchors.fill: parent
         active: root.active && root.visible && root.opacity > 0 && root.width > 2 && root.height > 2 && root.color.a > 0
-                && root.supported && Config.appearance.dithering.enabled && root.intensity > 0
+                && root.supported && Config.appearance.dithering.enabled && root.intensity > 0 && (!Colours.jade || root.caseTexture)
 
         sourceComponent: ShaderEffect {
             readonly property color baseColor: root.color

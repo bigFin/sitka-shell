@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import qs.components.widgets
 import qs.services
 
@@ -15,10 +16,32 @@ Item {
     required property PersistentProperties visibilities
     required property PersistentProperties state
     required property bool expanded
+    required property bool pinned
+    required property int usageTab
+    required property real availableWidth
+    required property real availableHeight
+    function scrollUsage(key: int): bool { return usage.item?.scrollKey(key) ?? false; }
+    signal pinRequested()
+    readonly property real pinInset: pin.visible ? viewWrapper.anchors.margins + styledRadialButton.Layout.leftMargin + pin.width : 0
+    // Keep the header grip off the real window Float/Maximize/Close buttons.
+    readonly property real windowActionsInset: viewWrapper.anchors.margins + styledRadialButton.Layout.rightMargin + windowActions.width
     readonly property real nonAnimWidth: view.implicitWidth + viewWrapper.anchors.margins * 2
 
     implicitWidth: nonAnimWidth
     implicitHeight: tabs.implicitHeight + tabs.anchors.topMargin + column.implicitHeight + viewWrapper.anchors.margins * 2
+
+    // Mirror the bar's relief at the contact edge. Grain ends with the
+    // selector rail: the instruments below are printed on a quiet face.
+    StyledRect {
+        visible: Colours.sunTopDrawer && root.expanded && !Colours.jade
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: tabs.bottom
+        enableFillets: false
+        color: Colours.tPalette.m3surface
+        ditherRelief: -0.35
+    }
 
     Tabs {
         id: tabs
@@ -117,13 +140,19 @@ Item {
                     }
 
                     Pane {
+                        id: usage
                         sourceComponent: CodingUsage {
-                            active: root.expanded && root.state.currentTab === 4
+                            active: root.expanded && root.state.currentTab === root.usageTab
+                            availableWidth: root.availableWidth - 2 * viewWrapper.anchors.margins
+                            availableHeight: root.availableHeight - tabs.implicitHeight - tabs.anchors.topMargin
+                                - 2 * viewWrapper.anchors.margins - 2 * column.spacing - separator.Layout.topMargin
+                                - separator.implicitHeight - styledRadialButton.Layout.topMargin - styledRadialButton.implicitHeight
                         }
                     }
                 }
 
                 Behavior on contentX {
+                    enabled: root.expanded
                     Anim {}
                 }
             }
@@ -146,6 +175,29 @@ Item {
                 Layout.leftMargin: Config.appearance.spacing.small
                 Layout.rightMargin: Config.appearance.spacing.small
 
+                Controls.Button {
+                    id: pin
+                    visible: root.expanded && Config.bar.layout === "top"
+                    text: root.pinned ? qsTr("Unpin") : qsTr("Pin")
+                    contentItem: StyledText {
+                        text: pin.text
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: root.pinned ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                    }
+                    background: StyledRect {
+                        implicitWidth: 80; implicitHeight: 26
+                        radius: Config.appearance.rounding.small
+                        color: root.pinned ? Colours.palette.m3primary : Colours.tPalette.m3surfaceContainerHigh
+                        border.width: pin.visualFocus || pin.hovered ? 1 : 0
+                        border.color: Colours.palette.m3outline
+                    }
+                    Accessible.name: root.pinned ? qsTr("Unpin dashboard") : qsTr("Pin dashboard on this screen")
+                    Accessible.checkable: true
+                    Accessible.checked: root.pinned
+                    onClicked: root.pinRequested()
+                }
+
                 ActiveWindow {
                     //TODO Add a way to mitigate overflow, I implemented a solution in dashboard/ActiveWindow but it's meh.
                     id: activeWindow
@@ -156,12 +208,13 @@ Item {
                     Layout.fillWidth: true
                 }
 
-                WindowDecorations {}
+                WindowDecorations { id: windowActions }
             }
         }
     }
 
     Behavior on implicitWidth {
+        enabled: root.expanded
         Anim {
             duration: Config.appearance.anim.durations.large
             easing.bezierCurve: Config.appearance.anim.curves.emphasized
@@ -169,6 +222,7 @@ Item {
     }
 
     Behavior on implicitHeight {
+        enabled: root.expanded
         Anim {
             duration: Config.appearance.anim.durations.large
             easing.bezierCurve: Config.appearance.anim.curves.emphasized

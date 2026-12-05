@@ -15,7 +15,11 @@ Scope {
                 const visibilities = Visibilities.getForActive();
                 if (!visibilities)
                     return;
-                if (["launcher", "session", "dashboard", "utilities", "trayOverflow"].includes(drawer))
+                if (drawer === "trayOverflow")
+                    visibilities.toggleTrayApps();
+                else if (drawer === "quota")
+                    visibilities.toggleUsage(); // Compatibility alias, not a separate drawer.
+                else if (["launcher", "session", "dashboard", "utilities", "audio"].includes(drawer))
                     visibilities.setDrawer(drawer, !(visibilities[drawer] && visibilities.keyboardOwner === drawer), "explicit");
                 else
                     visibilities[drawer] = !visibilities[drawer];
@@ -26,7 +30,7 @@ Scope {
 
         function list(): string {
             const visibilities = Visibilities.getForActive();
-            return visibilities ? Object.keys(visibilities).filter(k => k !== "changingDrawer" && typeof visibilities[k] === "boolean").join("\n") : "";
+            return visibilities ? Object.keys(visibilities).filter(k => k !== "changingDrawer" && k !== "usageSelected" && typeof visibilities[k] === "boolean").concat("quota").join("\n") : "";
         }
     }
 

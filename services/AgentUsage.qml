@@ -10,7 +10,7 @@ Singleton {
     id: root
 
     readonly property bool available: providers.length > 0
-    readonly property bool loading: codexLoading || claudeLoading
+    readonly property bool loading: codexLoading || claudeLoading || antigravityLoading
     readonly property real highestUsedPercent: {
         let highest = 0;
         for (const provider of providers)
@@ -23,11 +23,24 @@ Singleton {
     readonly property var codexWeeklyQuota: providers.find(quota => quota.id === "codex-codex") ?? null
     property var codexQuotas: []
     property var claudeQuota: null
+    // Details-only windows from the same replies. Do not add these to the
+    // legacy provider model consumed by weekly dials and inline summaries.
+    property var codexFiveHourQuotas: []
+    property var claudeFiveHourQuota: null
     property bool codexLoading: false
     property bool claudeLoading: false
     property string codexError: ""
     property string claudeError: ""
-    property double lastUpdatedMs: 0
+    // Timestamp each provider independently: one successful CLI must not renew the other.
+    property double codexUpdatedMs: 0
+    property double claudeUpdatedMs: 0
+    property var antigravityQuotas: []
+    property double antigravityUpdatedMs: 0
+    property string antigravityError: ""
+    readonly property bool antigravityLoading: antigravityWanted && agy.running
+    property int antigravityEpoch: 0
+    readonly property double lastUpdatedMs: Math.max(codexUpdatedMs, claudeUpdatedMs, antigravityUpdatedMs)
+    readonly property int refreshIntervalMs: 60000
 
     property int nextCodexRequestId: 1
     property int codexRequestTimeoutMs: 120000
@@ -39,16 +52,28 @@ Singleton {
     property int claudeViewCount: 0
     readonly property bool codexWanted: Config.services.agentUsage.showCodex && (activeViewCount > 0 || codexViewCount > 0)
     readonly property bool claudeWanted: Config.services.agentUsage.showClaude && (activeViewCount > 0 || claudeViewCount > 0)
-    readonly property bool pollingActive: codexWanted || claudeWanted
+    readonly property bool antigravityWanted: !!Config.services.agentUsage.showAntigravity && activeViewCount > 0
+    readonly property bool pollingActive: codexWanted || claudeWanted || antigravityWanted
+
+    onAntigravityWantedChanged: {
+        antigravityEpoch++;
+        antigravityQuotas = [];
+        antigravityUpdatedMs = 0;
+        antigravityError = "";
+        rebuildProviders();
+        if (antigravityWanted) refreshAntigravity();
+    }
 
     // After idle, do not present an old balance as current during acquisition.
     onCodexWantedChanged: if (codexWanted) {
         codexQuotas = [];
+        codexFiveHourQuotas = [];
         rebuildProviders();
         refreshCodex();
     }
     onClaudeWantedChanged: if (claudeWanted) {
         claudeQuota = null;
+        claudeFiveHourQuota = null;
         rebuildProviders();
         refreshClaude();
     }
@@ -58,10 +83,19 @@ Singleton {
             refreshCodex();
         if (claudeWanted)
             refreshClaude();
+        if (antigravityWanted)
+            refreshAntigravity();
     }
 
     function addView(): void {
         activeViewCount++;
+    }
+
+    // Opening details is an explicit refresh, including after a failed read.
+    // Already-leased providers share any in-flight request; new demand starts below.
+    function openDetails(): void {
+        refresh();
+        addView();
     }
 
     function removeView(): void {
@@ -104,6 +138,14 @@ Singleton {
         claudeProcess.running = true;
     }
 
+    function refreshAntigravity(): void {
+        if (!antigravityWanted || agy.running) return;
+        agy.epoch = antigravityEpoch;
+        agy.rows = [];
+        // Keep the previous failure until the next successful report.
+        agy.running = true;
+    }
+
     function sendCodex(message: var): void {
         codexProcess.write(JSON.stringify(message) + "\n");
     }
@@ -129,10 +171,11 @@ Singleton {
     function parseCodexRateLimits(result: var): void {
         const quotas = ShellParse.extractCodexQuotas(result);
         codexQuotas = quotas;
-        codexError = quotas.length > 0 ? "" : qsTr("No weekly Codex quota reported");
+        codexFiveHourQuotas = ShellParse.extractCodexQuotas(result, true);
+        codexError = quotas.length || codexFiveHourQuotas.length ? "" : qsTr("No Codex quota reported");
         codexLoading = false;
-        if (quotas.length > 0)
-            lastUpdatedMs = Date.now();
+        if (!codexError)
+            codexUpdatedMs = Date.now();
         rebuildProviders();
     }
 
@@ -142,16 +185,18 @@ Singleton {
 
     function parseClaudeUsage(text: string): void {
         const parsed = ShellParse.extractClaudeQuota(text);
+        const session = ShellParse.extractClaudeQuota(text, true);
 
         claudeLoading = false;
-        if (!parsed) {
-            claudeError = qsTr("No weekly Claude quota reported");
+        if (!parsed && !session) {
+            claudeError = qsTr("No Claude quota reported");
             return;
         }
 
         claudeQuota = parsed;
+        claudeFiveHourQuota = session;
         claudeError = "";
-        lastUpdatedMs = Date.now();
+        claudeUpdatedMs = Date.now();
         rebuildProviders();
     }
 
@@ -164,6 +209,8 @@ Singleton {
         }
         if (Config.services.agentUsage.showClaude && claudeQuota)
             values.push(claudeQuota);
+        if (antigravityWanted)
+            values = values.concat(antigravityQuotas);
         providers = values;
     }
 
@@ -186,7 +233,7 @@ Singleton {
     }
 
     Timer {
-        interval: 60 * 1000
+        interval: root.refreshIntervalMs
         running: root.pollingActive
         repeat: true
         onTriggered: root.refresh()
@@ -212,7 +259,9 @@ Singleton {
     Process {
         id: codexProcess
 
-        command: ["codex", "-s", "read-only", "-a", "untrusted", "app-server"]
+        // A quota read needs neither writes nor interactive approval. Newer
+        // CLIs reject the old "untrusted" policy before opening the RPC pipe.
+        command: ["codex", "-s", "read-only", "-a", "never", "app-server"]
         stdinEnabled: true
 
         onStarted: root.requestCodex()
@@ -255,6 +304,31 @@ Singleton {
                     root.parseCodexRateLimits(message.result);
                 }
             }
+        }
+    }
+
+    Process {
+        id: agy
+        property int epoch
+        property var rows: []
+        command: ["python3", "-I", Quickshell.shellDir + "/scripts/antigravity-quota.py"]
+        stdout: SplitParser {
+            onRead: line => {
+                try { agy.rows = JSON.parse(line); } catch (_) { agy.rows = []; }
+            }
+        }
+        onExited: code => {
+            if (!root.antigravityWanted) return;
+            if (epoch !== root.antigravityEpoch) { Qt.callLater(root.refreshAntigravity); return; }
+            if (code === 0 && Array.isArray(rows) && rows.length) {
+                root.antigravityQuotas = rows;
+                root.antigravityUpdatedMs = Date.now();
+                root.antigravityError = "";
+            } else {
+                root.antigravityError = code === 2 ? qsTr("CLI not installed at the configured location")
+                    : code === 3 ? qsTr("Read-only quota requires agy 1.1.11 or newer") : qsTr("Quota unavailable; check the CLI's signed-in session");
+            }
+            root.rebuildProviders();
         }
     }
 

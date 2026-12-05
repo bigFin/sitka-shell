@@ -16,6 +16,7 @@
   fftw,
   bash,
   coreutils,
+  python3,
   util-linux,
   hyprland ? null,
   material-symbols,
@@ -64,6 +65,7 @@
       libqalculate
       bash
       coreutils
+      python3
       util-linux
       qt6.qtshadertools
     ]

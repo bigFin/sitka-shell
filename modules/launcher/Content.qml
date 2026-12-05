@@ -49,8 +49,12 @@ Item {
     StyledRect {
         id: searchWrapper
 
-        color: Colours.tPalette.m3surfaceContainer
-        radius: Config.appearance.rounding.small
+        dithered: !Colours.instrumentTop
+        enableFillets: !Colours.instrumentTop && Config.appearance.enableFilletEffects
+        color: Colours.instrumentTop ? Colours.palette.m3surfaceContainerLowest : Colours.tPalette.m3surfaceContainer
+        border.width: Colours.instrumentTop ? 1 : 0
+        border.color: search.activeFocus ? Colours.instrumentLip : Colours.palette.m3outlineVariant
+        radius: Colours.instrumentTop ? 2 : Config.appearance.rounding.small
 
         anchors.left: parent.left
         anchors.right: parent.right
@@ -72,6 +76,8 @@ Item {
 
         StyledTextField {
             id: search
+            Accessible.name: qsTr("Search launcher")
+            font.pointSize: Colours.instrumentTop ? Config.appearance.font.size.normal : Config.appearance.font.size.smaller
 
             // Keep the blink without repainting the drawer throughout a fade.
             animateCursorOpacity: false

@@ -67,6 +67,8 @@ Item {
 
         x: {
             const tab = bar.currentItem;
+            if (Colours.sunTopDrawer)
+                return tab.x + (tab.width - implicitWidth) / 2;
             const width = (root.nonAnimWidth - bar.spacing * (bar.count - 1)) / bar.count;
             return width * tab.TabBar.index + (width - tab.implicitWidth) / 2;
         }
@@ -80,7 +82,9 @@ Item {
             implicitHeight: parent.implicitHeight * 2
 
             color: Colours.palette.m3primary
-            radius: Config.appearance.rounding.full
+            enableFillets: !Colours.sunTopDrawer && Config.appearance.enableFilletEffects
+            radius: Colours.sunTopDrawer ? 0 : Config.appearance.rounding.full
+            dithered: !Colours.sunTopDrawer
         }
 
         Behavior on x {
@@ -108,14 +112,17 @@ Item {
 
         required property string iconName
         readonly property bool current: TabBar.tabBar.currentItem === this
+        // Retain a stacked legend rather than eliding a tab at small widths.
+        readonly property real legendWidth: icon.width + Config.appearance.spacing.small + label.width
+        readonly property bool inlineLegend: Colours.sunTopDrawer && root.nonAnimWidth / bar.count >= legendWidth + 2 * padding
 
         background: null
 
         contentItem: CustomMouseArea {
             id: mouse
 
-            implicitWidth: Math.max(icon.width, label.width)
-            implicitHeight: icon.height + label.height
+            implicitWidth: tab.inlineLegend ? tab.legendWidth : Math.max(icon.width, label.width)
+            implicitHeight: tab.inlineLegend ? Math.max(24, icon.height, label.height) : icon.height + label.height
 
             cursorShape: Qt.PointingHandCursor
 
@@ -129,7 +136,7 @@ Item {
                 const dist = (ox, oy) => ox * ox + oy * oy;
                 rippleAnim.radius = Math.sqrt(Math.max(dist(event.x, event.y + stateY), dist(event.x, stateWrapper.height - event.y), dist(width - event.x, event.y + stateY), dist(width - event.x, stateWrapper.height - event.y)));
 
-                rippleAnim.restart();
+                if (!Colours.sunTopDrawer) rippleAnim.restart();
             }
 
             function onWheel(event: WheelEvent): void {
@@ -188,7 +195,7 @@ Item {
                 implicitHeight: parent.height + Config.dashboard.sizes.tabIndicatorSpacing * 2
 
                 color: "transparent"
-                radius: Config.appearance.rounding.small
+                radius: Colours.sunTopDrawer ? 0 : Config.appearance.rounding.small
 
                 StyledRect {
                     id: stateLayer
@@ -196,7 +203,12 @@ Item {
                     anchors.fill: parent
 
                     color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurface
-                    opacity: mouse.pressed ? 0.1 : tab.activeFocus ? 0.14 : tab.hovered ? 0.08 : 0
+                    // Keyboard focus has its own ink outline; don't wash out
+                    // the small legends by adding a second focus fill.
+                    enableFillets: !Colours.sunTopDrawer && Config.appearance.enableFilletEffects
+                    dithered: !Colours.sunTopDrawer
+                    opacity: Colours.sunTopDrawer ? (mouse.pressed ? 0.08 : tab.hovered ? 0.05 : 0)
+                        : mouse.pressed ? 0.1 : tab.activeFocus ? 0.14 : tab.hovered ? 0.08 : 0
 
                     Behavior on opacity {
                         Anim {}
@@ -215,18 +227,29 @@ Item {
                         y: -ripple.height / 2
                     }
                 }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    visible: Colours.sunTopDrawer && tab.visualFocus
+                    color: "transparent"
+                    border.color: Colours.palette.m3onSurface
+                    border.width: 2
+                }
             }
 
             MaterialIcon {
                 id: icon
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: label.top
+                anchors.horizontalCenterOffset: tab.inlineLegend ? (icon.width - tab.legendWidth) / 2 : 0
+                anchors.bottom: tab.inlineLegend ? parent.bottom : label.top
+                anchors.bottomMargin: tab.inlineLegend ? Math.round((mouse.height - height) / 2) : 0
 
                 text: tab.iconName
                 color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                 fill: tab.current ? 1 : 0
-                font.pointSize: Config.appearance.font.size.large
+                font.pointSize: Colours.sunTopDrawer ? Config.appearance.font.size.normal : Config.appearance.font.size.large
 
                 Behavior on fill {
                     Anim {}
@@ -237,10 +260,17 @@ Item {
                 id: label
 
                 anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenterOffset: tab.inlineLegend ? (tab.legendWidth - label.width) / 2 : 0
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: tab.inlineLegend ? Math.round((mouse.height - height) / 2) : 0
 
                 text: tab.text
-                color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                font.family: Colours.sunTopDrawer ? Config.appearance.font.family.mono : Config.appearance.font.family.sans
+                font.pointSize: Colours.sunTopDrawer ? Config.appearance.font.size.extraSmall : Config.appearance.font.size.smaller
+                font.bold: Colours.sunTopDrawer && tab.current
+                // Spend the signal ink on the symbol and underline. The legend
+                // stays readable even over the brightest hovered graphite grain.
+                color: tab.current ? (Colours.sunTopDrawer ? Colours.palette.m3onSurface : Colours.palette.m3primary) : Colours.palette.m3onSurfaceVariant
             }
         }
     }

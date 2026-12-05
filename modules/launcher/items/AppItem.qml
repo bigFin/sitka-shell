@@ -16,11 +16,14 @@ Item {
 
     Accessible.name: modelData?.name ?? ""
     Accessible.role: Accessible.ListItem
+    Accessible.selectable: true
+    Accessible.selected: ListView.isCurrentItem
 
     anchors.left: parent?.left
     anchors.right: parent?.right
 
-    StateLayer {
+    ResultStateLayer {
+        selected: root.ListView.isCurrentItem
         radius: Config.appearance.rounding.small
 
         function onClicked(): void {
@@ -56,6 +59,7 @@ Item {
                 id: name
 
                 text: root.modelData?.name ?? ""
+                font.weight: Colours.instrumentTop && root.ListView.isCurrentItem ? Font.DemiBold : Font.Normal
                 font.pointSize: Config.appearance.font.size.normal
             }
 

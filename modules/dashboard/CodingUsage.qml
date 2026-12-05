@@ -89,13 +89,13 @@ Flickable {
         }
         QuotaDetails { id: details; Layout.fillWidth: true }
         Repeater {
-            model: ["codex", "claude", "antigravity"]
+            model: ["codex", "claude"]
             delegate: StyledText {
                 required property string modelData
                 readonly property string error: AgentUsage[modelData + "Error"]
                 Layout.fillWidth: true
                 visible: !!error
-                text: qsTr("%1: %2").arg(({codex: "Codex", claude: "Claude", antigravity: "Antigravity"})[modelData]).arg(error)
+                text: qsTr("%1: %2").arg(({codex: "Codex", claude: "Claude"})[modelData]).arg(error)
                 wrapMode: Text.Wrap
                 Accessible.name: text
                 color: Colours.palette.m3error

@@ -29,6 +29,5 @@ JsonObject {
         property bool showCodex: true
         property bool showAdditionalCodexLimits: false
         property bool showClaude: false
-        property bool showAntigravity: false
     }
 }

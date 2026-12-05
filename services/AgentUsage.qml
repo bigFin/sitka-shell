@@ -10,7 +10,7 @@ Singleton {
     id: root
 
     readonly property bool available: providers.length > 0
-    readonly property bool loading: codexLoading || claudeLoading || antigravityLoading
+    readonly property bool loading: codexLoading || claudeLoading
     readonly property real highestUsedPercent: {
         let highest = 0;
         for (const provider of providers)
@@ -34,12 +34,7 @@ Singleton {
     // Timestamp each provider independently: one successful CLI must not renew the other.
     property double codexUpdatedMs: 0
     property double claudeUpdatedMs: 0
-    property var antigravityQuotas: []
-    property double antigravityUpdatedMs: 0
-    property string antigravityError: ""
-    readonly property bool antigravityLoading: antigravityWanted && agy.running
-    property int antigravityEpoch: 0
-    readonly property double lastUpdatedMs: Math.max(codexUpdatedMs, claudeUpdatedMs, antigravityUpdatedMs)
+    readonly property double lastUpdatedMs: Math.max(codexUpdatedMs, claudeUpdatedMs)
     readonly property int refreshIntervalMs: 60000
 
     property int nextCodexRequestId: 1
@@ -52,17 +47,7 @@ Singleton {
     property int claudeViewCount: 0
     readonly property bool codexWanted: Config.services.agentUsage.showCodex && (activeViewCount > 0 || codexViewCount > 0)
     readonly property bool claudeWanted: Config.services.agentUsage.showClaude && (activeViewCount > 0 || claudeViewCount > 0)
-    readonly property bool antigravityWanted: !!Config.services.agentUsage.showAntigravity && activeViewCount > 0
-    readonly property bool pollingActive: codexWanted || claudeWanted || antigravityWanted
-
-    onAntigravityWantedChanged: {
-        antigravityEpoch++;
-        antigravityQuotas = [];
-        antigravityUpdatedMs = 0;
-        antigravityError = "";
-        rebuildProviders();
-        if (antigravityWanted) refreshAntigravity();
-    }
+    readonly property bool pollingActive: codexWanted || claudeWanted
 
     // After idle, do not present an old balance as current during acquisition.
     onCodexWantedChanged: if (codexWanted) {
@@ -83,8 +68,6 @@ Singleton {
             refreshCodex();
         if (claudeWanted)
             refreshClaude();
-        if (antigravityWanted)
-            refreshAntigravity();
     }
 
     function addView(): void {
@@ -136,14 +119,6 @@ Singleton {
         claudeLoading = true;
         // A retry is not a successful read. Keep a cached failed value unavailable.
         claudeProcess.running = true;
-    }
-
-    function refreshAntigravity(): void {
-        if (!antigravityWanted || agy.running) return;
-        agy.epoch = antigravityEpoch;
-        agy.rows = [];
-        // Keep the previous failure until the next successful report.
-        agy.running = true;
     }
 
     function sendCodex(message: var): void {
@@ -209,8 +184,6 @@ Singleton {
         }
         if (Config.services.agentUsage.showClaude && claudeQuota)
             values.push(claudeQuota);
-        if (antigravityWanted)
-            values = values.concat(antigravityQuotas);
         providers = values;
     }
 
@@ -304,31 +277,6 @@ Singleton {
                     root.parseCodexRateLimits(message.result);
                 }
             }
-        }
-    }
-
-    Process {
-        id: agy
-        property int epoch
-        property var rows: []
-        command: ["python3", "-I", Quickshell.shellDir + "/scripts/antigravity-quota.py"]
-        stdout: SplitParser {
-            onRead: line => {
-                try { agy.rows = JSON.parse(line); } catch (_) { agy.rows = []; }
-            }
-        }
-        onExited: code => {
-            if (!root.antigravityWanted) return;
-            if (epoch !== root.antigravityEpoch) { Qt.callLater(root.refreshAntigravity); return; }
-            if (code === 0 && Array.isArray(rows) && rows.length) {
-                root.antigravityQuotas = rows;
-                root.antigravityUpdatedMs = Date.now();
-                root.antigravityError = "";
-            } else {
-                root.antigravityError = code === 2 ? qsTr("CLI not installed at the configured location")
-                    : code === 3 ? qsTr("Read-only quota requires agy 1.1.11 or newer") : qsTr("Quota unavailable; check the CLI's signed-in session");
-            }
-            root.rebuildProviders();
         }
     }
 

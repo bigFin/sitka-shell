@@ -5,14 +5,6 @@ function bankWidth(n, reset, gutter) {
     return 12 + gutter + n * cellWidth(reset) + Math.max(0, n - 1) * cellGap;
 }
 
-// Only the provider-declared Gemini week is eligible for the separate bar.
-// Missing or ambiguous buckets leave its named slot unavailable, not reassigned.
-const geminiTitle = "Antigravity · Gemini Models · weekly";
-function geminiWeek(rows) {
-    const matches = rows.filter(r => r.provider === "antigravity" && r.weekly && r.title === geminiTitle);
-    return matches.length === 1 ? matches[0] : null;
-}
-
 // Keep missing default weeks as explicit rows, even when model limits exist.
 function windows(settings, providers) {
     const rows = [];
@@ -25,13 +17,6 @@ function windows(settings, providers) {
     }
     if (settings.showClaude)
         rows.push({ title: qsTr("Claude weekly"), provider: "claude", weekly: true, quota: providers.find(q => q.provider === "claude") });
-    if (settings.showAntigravity) {
-        const buckets = providers.filter(q => q.provider === "antigravity");
-        for (const q of buckets)
-            rows.push({ title: q.name, provider: "antigravity", weekly: q.window === "weekly", quota: q });
-        if (!buckets.length)
-            rows.push({ title: qsTr("Antigravity"), provider: "antigravity", unresolved: true });
-    }
     return rows;
 }
 
@@ -81,7 +66,7 @@ function summary(windows, service, clock) {
     const unknown = [];
     const checking = [];
     for (const row of windows) {
-        if (!row.weekly && !row.unresolved) continue;
+        if (!row.weekly) continue;
         if (!current(row, service, clock)) {
             const loading = service[row.provider + "Loading"];
             const error = service[row.provider + "Error"];

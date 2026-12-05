@@ -18,7 +18,7 @@ test('HUD Usage pane: filtered windows, read states, bounded geometry and visibl
         mkdirSync(join(dir, sub), { recursive: true, mode: 0o700 });
     for (const name of ['Colours', 'Time', 'Wallpapers', 'M3Palette', 'SunGraphitePalette', 'SunWorkstationPalette', 'CeramicGlazePalette', 'LichenSlatePalette', 'IrisInkPalette', 'OsakaJadePalette'])
         copyFileSync(repo(`services/${name}.qml`), join(dir, `services/${name}.qml`));
-    writeFileSync(join(dir, '.config/sitka/shell.json'), JSON.stringify({ general: { theme: 'SunGraphite' } }));
+    writeFileSync(join(dir, '.config/sitka/shell.json'), JSON.stringify({ general: { theme: 'SunGraphite' }, services: { agentUsage: { showAntigravity: true } } }));
     writeFileSync(join(dir, '.local/state/sitka/wallpaper/path.txt'), '');
     writeFileSync(join(dir, 'services/AgentUsage.qml'), `pragma Singleton
 import QtQuick
@@ -27,9 +27,8 @@ QtObject {
     property var codexFiveHourQuotas: []; property var claudeFiveHourQuota: null
     property double codexUpdatedMs: Date.now(); property double claudeUpdatedMs: Date.now(); readonly property int refreshIntervalMs: 60000
     property bool codexLoading; property bool claudeLoading
-    readonly property bool loading: codexLoading || claudeLoading || antigravityLoading
-    readonly property double lastUpdatedMs: Math.max(codexUpdatedMs, claudeUpdatedMs, antigravityUpdatedMs)
-    property bool antigravityLoading; property string antigravityError; property double antigravityUpdatedMs: Date.now()
+    readonly property bool loading: codexLoading || claudeLoading
+    readonly property double lastUpdatedMs: Math.max(codexUpdatedMs, claudeUpdatedMs)
     property string codexError; property string claudeError
     property int refs: 0
     function openDetails() { refs++ }

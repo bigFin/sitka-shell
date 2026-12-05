@@ -12,7 +12,7 @@ Column {
     id: root
     spacing: Config.appearance.spacing.normal
     readonly property var settings: Config.services.agentUsage
-    readonly property bool enabledProviders: settings.showCodex || settings.showClaude || !!settings.showAntigravity
+    readonly property bool enabledProviders: settings.showCodex || settings.showClaude
     readonly property var windows: Quota.windows(settings, AgentUsage.providers)
     readonly property var groups: Reports.groups(windows, settings, AgentUsage)
     readonly property color lowText: Colours.light ? Colours.palette.m3onErrorContainer : Colours.quotaWarning

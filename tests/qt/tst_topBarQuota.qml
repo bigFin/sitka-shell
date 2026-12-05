@@ -26,7 +26,7 @@ TestCase {
         verify(!visible());
         Config.services.agentUsage.showClaude = Config.services.agentUsage.showCodex = false;
         Config.bar.showQuota = true;
-        verify(!visible(), "no provider, no target");
+        verify(!visible(), "no supported provider, no target");
         for (const provider of ["showCodex", "showClaude"]) {
             Config.services.agentUsage[provider] = true;
             tryVerify(visible);
@@ -170,78 +170,31 @@ TestCase {
             Config.bar.showQuota = false; Config.bar.quotaDisplay = "aggregate"; AgentUsage.providers = [];
         }
     }
-    function test_inlineGeminiWeek() {
-        const panel = createTemporaryObject(bar, testCase, {width: 1800});
-        const key = findChild(panel, "quotaKey"), cfg = Config.services.agentUsage;
-        const google = "Antigravity · Gemini Models · weekly";
-        const other = "Antigravity · Claude and GPT Models · weekly";
-        const bucket = (name, usedPercent, window = "weekly") => ({provider:"antigravity", name, window, usedPercent});
-        const short = bucket("Antigravity · Gemini Models · 5h", 99, "5h");
-        try {
-            Config.bar.showQuota = cfg.showAntigravity = true;
-            Config.bar.quotaDisplay = "side-by-side";
-            AgentUsage.antigravityUpdatedMs = Time.date.getTime();
-            AgentUsage.providers = [bucket(other, 98), short, bucket(google, 57.5)];
-            const prefix = "Usage limits · Codex weekly: Unavailable · Claude weekly: Unavailable · ";
-            compare(key.Accessible.name, prefix + google + ": 43% left · 2 more in details");
-            cfg.showCodex = cfg.showClaude = false;
-            compare(key.Accessible.name, "Usage limits · " + google + ": 43% left · 2 more in details");
-            AgentUsage.providers = [bucket(other, 98), short];
-            compare(key.Accessible.name, "Usage limits · " + google + ": Unavailable · 2 more in details");
-            // The compact fallback cannot promote the drawer-only group either.
-            AgentUsage.providers = [bucket(other, 98), short, bucket(google, 57.5)];
-            let compact = false;
-            for (let w = 680; w >= 250; w -= 4) {
-                panel.width = w;
-                if (key.visible && key.width === 32) { compact = true; break; }
-            }
-            verify(compact);
-            compare(key.Accessible.name, "Usage limits · " + google + ": 43% left");
-            AgentUsage.providers = [bucket(other, 98)];
-            compare(key.Accessible.name, "Usage limits · " + google + " unavailable");
-            Config.bar.quotaDisplay = "aggregate";
-            compare(key.Accessible.name, "Usage limits · " + other + ": 2% left");
-        } finally {
-            cfg.showAntigravity = Config.bar.showQuota = false;
-            cfg.showCodex = cfg.showClaude = true;
-            Config.bar.quotaDisplay = "aggregate";
-            AgentUsage.providers = [];
-        }
-    }
     function test_countComposedDetails() {
         const panel = createTemporaryObject(bar, testCase, {width:1800});
-        const cfg = Config.services.agentUsage, key = findChild(panel, "quotaKey");
-        const ag = (group, window, usedPercent) => ({provider:"antigravity", group, window, usedPercent, name:"Antigravity · " + group + " · " + window});
-        const google = ag("Gemini Models", "weekly", 25), other = ag("Other Models", "weekly", 98);
-        const short = ag("Gemini Models", "5h", 99), invalid = ag("Other Models", "5h", null);
+        const key = findChild(panel, "quotaKey");
         const codex = {provider:"codex", id:"codex-codex", windowDurationMins:300, usedPercent:64};
         const claude = {provider:"claude", usedPercent:35};
         try {
-            Config.bar.showQuota = cfg.showAntigravity = true; Config.bar.quotaDisplay = "side-by-side";
-            AgentUsage.antigravityUpdatedMs = Time.date.getTime();
-            AgentUsage.providers = [google, other, short, invalid];
-            const prefix = "Usage limits · Codex weekly: Unavailable · Claude weekly: Unavailable · Antigravity · Gemini Models · weekly: ";
-            compare(key.Accessible.name, prefix + "75% left · 2 more in details", "A rejected short sample is not a drawer row");
+            Config.bar.showQuota = true; Config.bar.quotaDisplay = "side-by-side";
+            const prefix = "Usage limits · Codex weekly: Unavailable · Claude weekly: Unavailable";
+            compare(key.Accessible.name, prefix);
             AgentUsage.codexFiveHourQuotas = [codex]; AgentUsage.claudeFiveHourQuota = claude;
-            compare(key.Accessible.name, prefix + "75% left · 4 more in details");
-            AgentUsage.providers = [short, other];
-            compare(key.Accessible.name, prefix + "Unavailable · 4 more in details", "The featured other week counts once");
+            compare(key.Accessible.name, prefix + " · 2 more in details");
             AgentUsage.claudeFiveHourQuota = null; AgentUsage.codexFiveHourQuotas = [];
-            compare(key.Accessible.name, prefix + "Unavailable · 2 more in details");
-            Config.bar.quotaDisplay = "aggregate";
-            verify(key.Accessible.name.includes(other.name + ": 2% left"));
+            compare(key.Accessible.name, prefix);
         } finally {
-            Config.bar.showQuota = cfg.showAntigravity = false; Config.bar.quotaDisplay = "aggregate";
+            Config.bar.showQuota = false; Config.bar.quotaDisplay = "aggregate";
             AgentUsage.providers = []; AgentUsage.codexFiveHourQuotas = []; AgentUsage.claudeFiveHourQuota = null;
         }
     }
     function test_longCountAtBareBankThreshold() {
         const panel = createTemporaryObject(bar, testCase, {width:1000});
-        const key = findChild(panel, "quotaKey"), cfg = Config.services.agentUsage;
+        const key = findChild(panel, "quotaKey");
         try {
-            Config.bar.showQuota = cfg.showAntigravity = true; cfg.showClaude = false;
+            Config.bar.showQuota = true;
             Config.bar.quotaDisplay = "side-by-side";
-            AgentUsage.providers = Array.from({length:100}, (_, i) => ({provider:"antigravity", window:"weekly",name:"group " + i, usedPercent:i}));
+            AgentUsage.providers = Array.from({length:100}, (_, i) => ({provider:"codex", id:"model-" + i, name:"Model " + i, windowDurationMins:10080, usedPercent:i}));
             let checked = false;
             for (let w = 320; w < 960; w++) {
                 panel.width = w;
@@ -255,7 +208,7 @@ TestCase {
             }
             verify(checked, "A compact two-track bank remains reachable");
         } finally {
-            cfg.showClaude = true; Config.bar.showQuota = cfg.showAntigravity = false;
+            Config.bar.showQuota = false;
             Config.bar.quotaDisplay = "aggregate"; AgentUsage.providers = [];
         }
     }

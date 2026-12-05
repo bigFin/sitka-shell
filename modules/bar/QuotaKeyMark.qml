@@ -6,16 +6,7 @@ import "../../utils/scripts/quotaReadings.js" as Quota
 
 QuotaIcon {
     required property bool selected
-    property bool geminiOnly: false
-    readonly property var windows: {
-        if (!visible) return [];
-        const settings = Config.services.agentUsage;
-        const rows = Quota.windows(settings, AgentUsage.providers);
-        if (!geminiOnly || !settings.showAntigravity) return rows;
-        // Narrow side-by-side fallback must not promote a drawer-only AG bucket.
-        return rows.filter(r => r.provider !== "antigravity").concat(Quota.geminiWeek(rows)
-            ?? {provider:"antigravity", title:Quota.geminiTitle, weekly:true});
-    }
+    readonly property var windows: visible ? Quota.windows(Config.services.agentUsage, AgentUsage.providers) : []
     readonly property var reading: visible ? Quota.summary(windows, AgentUsage, Time) : null
     readonly property string description: reading?.description ?? qsTr("Usage limits")
     readonly property string resetDetails: {

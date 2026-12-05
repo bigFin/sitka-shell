@@ -307,6 +307,11 @@ buckets are opt-in:
 }
 ```
 
+Sitka does not collect Antigravity quota. To check it, enter
+[`/usage`](https://antigravity.google/docs/cli/commands/usage/) in an interactive
+Antigravity CLI session. An old `services.agentUsage.showAntigravity` setting
+is ignored and can be removed.
+
 The dashboard profile image is read from `~/.face`. Wallpapers default to
 `~/Pictures/Wallpapers`.
 

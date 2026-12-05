@@ -29,12 +29,24 @@ for (const scenario of ['handshake and reuse', 'retry rejected handshake', 'late
                 stageTopBar(join(dir, 'bar'), { liveUsage: true });
             }
             writeFileSync(join(dir, 'services/qmldir'), 'singleton AgentUsage AgentUsage.qml\n');
-            writeFileSync(join(dir, 'config/qmldir'), 'singleton Config Config.qml\n');
+            // Exercise the shipped service schema, including a legacy JSON setting.
+            writeFileSync(join(dir, 'config/qmldir'), 'singleton Config Config.qml\nServiceConfig ServiceConfig.qml\n');
+            copyFileSync(new URL('../config/ServiceConfig.qml', import.meta.url), join(dir, 'config/ServiceConfig.qml'));
+            writeFileSync(join(dir, 'shell.json'), JSON.stringify({services: {agentUsage: {
+                showCodex: !shared, showAdditionalCodexLimits: weekly, showClaude: shared, showAntigravity: true,
+            }}}));
             writeFileSync(join(dir, 'config/Config.qml'), `pragma Singleton
-import QtQml
-QtObject { property QtObject services: QtObject { property QtObject agentUsage: QtObject {
-    property bool showCodex: true; property bool showAdditionalCodexLimits: ${weekly}; property bool showClaude: ${shared}
-} } }`);
+import Quickshell
+import Quickshell.Io
+Singleton {
+    property alias services: adapter.services
+    FileView { path: Quickshell.shellDir + "/shell.json"; blockLoading: true
+        JsonAdapter { id: adapter; property ServiceConfig services: ServiceConfig {} }
+    }
+}`);
+            // Record attempted dispatch without staging the retired helper or a real CLI.
+            for (const exe of ['python3', 'agy']) writeFileSync(join(dir, 'bin', exe),
+                `#!${process.execPath}\nrequire('node:fs').appendFileSync(process.env.TRACE, ${JSON.stringify(exe + '\n')});`, {mode: 0o700});
             // Isolate both ends of the pipe: use the shipped QML Process, never real credentials or a CLI on the host.
             writeFileSync(join(dir, 'bin/codex'), `#!${unavailable ? join(dir, 'not-installed') : process.execPath}
 const { appendFileSync, existsSync } = require('node:fs');
@@ -122,6 +134,7 @@ ShellRoot {
                 QT_QPA_PLATFORM: 'offscreen', QT_QUICK_BACKEND: 'software', QT_QPA_PLATFORMTHEME: 'generic',
             } });
             const log = result.stdout + result.stderr;
+            assert.equal(result.status, 0, log);
             const pids = unavailable ? [] : readFileSync(trace + '.pids', 'utf8').trim().split('\n');
             if (lateInitialize) {
                 t.diagnostic(`Mock CLI PIDs: ${pids.join(', ')}; calls: ${readFileSync(trace, 'utf8').trim().split('\n').join(', ')}`);
@@ -131,7 +144,6 @@ ShellRoot {
                 for (const line of log.split('\n').filter(line => /qml: (VALID|PENDING|EXPIRED|RETRY|RECOVERED|WATCHDOG)/.test(line)))
                     t.diagnostic(line.trim());
             }
-            assert.equal(result.status, 0, log);
             assert.match(log, /QUOTA_OK/, log);
             assert.equal(pids.length, unavailable ? 0 : lateInitialize ? 2 : 1);
             assert.equal(new Set(pids).size, pids.length);

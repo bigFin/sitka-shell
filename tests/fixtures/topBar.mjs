@@ -39,7 +39,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
         Papertoy: 'property string mode: "off"; readonly property bool wallpaperRequested: mode === "on"; function toggle() { mode = wallpaperRequested ? "off" : "on" }',
         UPower: `Component.onCompleted: Probe.deviceStarts++; property bool onBattery: true; property QtObject displayDevice: QtObject { property bool ready; property bool isLaptopBattery; property bool isPresent; property int state; property real percentage; property real changeRate }`,
         UPowerDeviceState: 'enum State { Unknown, Charging, Discharging, Empty, FullyCharged, PendingCharge, PendingDischarge }',
-        Config: 'property var dashboard: ({enabled:true}); property BarConfig bar: BarConfig {}; property var launcher: ({enabled:true}); property QtObject services: QtObject { property bool useTwelveHourClock; property QtObject agentUsage: QtObject { property bool showCodex: true; property bool showClaude: true; property bool showAntigravity } }; property var appearance: ({font:{family:{mono:"monospace"}}})',
+        Config: 'property var dashboard: ({enabled:true}); property BarConfig bar: BarConfig {}; property var launcher: ({enabled:true}); property QtObject services: QtObject { property bool useTwelveHourClock; property QtObject agentUsage: QtObject { property bool showCodex: true; property bool showClaude: true; property bool showAntigravity: true } }; property var appearance: ({font:{family:{mono:"monospace"}}})',
         Colours: 'property bool instrumentTop; property bool jade; property color instrumentLip; property color keyEnamel; property color keyRim; readonly property color interactionInk: palette.m3primary; readonly property color quotaWarning: palette.m3error; property var palette: ({m3onSurface:"white",m3onSurfaceVariant:"silver",m3error:"salmon",m3primary:"green",m3onPrimary:"black",m3outline:"gray",m3surfaceContainerHigh:"gray"}); property var tPalette: ({m3surface:"black",m3surfaceContainer:"gray"})',
         WMService: `property bool isNiri: true; property string clicked
             function switchToWorkspace(target) { clicked = target }`,
@@ -53,7 +53,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
     };
     if (!liveUsage) doubles.AgentUsage = `property var codexWeeklyQuota: null; property string codexError; property int codexRefs: 0
         property var providers: []; property var codexFiveHourQuotas: []; property var claudeFiveHourQuota: null
-        property double codexUpdatedMs; property double claudeUpdatedMs; property double antigravityUpdatedMs; readonly property int refreshIntervalMs: 60000
+        property double codexUpdatedMs; property double claudeUpdatedMs; readonly property int refreshIntervalMs: 60000
         property var claudeQuota: null; property string claudeError; property int claudeRefs: 0
         property int viewRefs: 0; property bool codexLoading; property bool claudeLoading
         readonly property bool codexWanted: Config.services.agentUsage.showCodex && (codexRefs > 0 || viewRefs > 0)

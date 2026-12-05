@@ -66,7 +66,7 @@ ShellRoot {
     }
     property var steps: [
         () => { refs(0); check(Colours.themeName === "SunGraphite", "fixture theme"); loader.item.active = true; AgentUsage.codexLoading = true; },
-        () => { refs(1); shows(["Codex", "Weekly", "Loading…"], ["Claude"]); console.log("CHECK: initial loading; Claude off");
+        () => { refs(1); shows(["Codex", "Weekly", "Loading…"], ["Claude", "Antigravity"]); rows(["Codex, Weekly, Loading…"]); console.log("CHECK: initial loading; Claude off; retired provider absent");
                 settings.showClaude = true; AgentUsage.claudeError = "PRIVATE_ERROR"; },
         () => { shows(["Claude", "Weekly", "Unavailable", "Loading…"]); AgentUsage.claudeError = ""; AgentUsage.codexLoading = false;
                 settings.showAdditionalCodexLimits = true; AgentUsage.providers = [week, modelLimit, claude]; },
@@ -115,14 +115,11 @@ ShellRoot {
         () => { shows(["5-hour", "99% left", "Weekly", "Unavailable"], ["98% left"]);
                 rows(["Codex, 5-hour, 99% left", "Codex, Weekly, Unavailable"]); settings.showAdditionalCodexLimits = true; },
         () => { shows(["Codex · Model limit", "98% left"]); AgentUsage.codexFiveHourQuotas = [];
-                settings.showAntigravity = true;
-                AgentUsage.providers = [{provider:"antigravity", group:"Report group", name:"Antigravity · Report group · 5h", window:"5h", usedPercent:null},
-                    {provider:"antigravity", group:"Report group", name:"Antigravity · Report group · model", window:"model", usedPercent:38}]; },
-        () => { shows(["Antigravity · Report group", "model", "62% left"], ["5-hour"]);
-                const bucket = (window, left) => ({provider:"antigravity", group:"Gemini Models", name:"Antigravity · Gemini Models · " + window, window, usedPercent:100-left});
-                AgentUsage.providers = [bucket("weekly", 3.60282994806767), bucket("5h", 94.2963659763362)]; },
-        () => { shows(["Antigravity · Gemini Models", "Weekly", "4% left", "5-hour", "94% left"]); geometry(loader.item);
-                rows(["Codex, Weekly, Unavailable", "Antigravity · Gemini Models, 5-hour, 94% left", "Antigravity · Gemini Models, Weekly, 4% left"]);
+                settings.showClaude = true;
+                AgentUsage.providers = [Object.assign({}, claude, {usedPercent:96.397})];
+                AgentUsage.claudeFiveHourQuota = Object.assign({}, claude, {usedPercent:5.704}); },
+        () => { shows(["Claude", "Weekly", "4% left", "5-hour", "94% left"]); geometry(loader.item);
+                rows(["Codex, Weekly, Unavailable", "Claude, 5-hour, 94% left", "Claude, Weekly, 4% left"]);
                 const arabic = Qt.locale("ar_EG");
                 check(Quota.percentLeft(6, arabic) === "٩٤" + arabic.percent, "locale digits and percent sign");
                 check(Quota.percentLeft(Number.EPSILON) === ">99%", "tiny usage incorrectly printed as full");
@@ -130,15 +127,15 @@ ShellRoot {
                 check(meter, "raw weekly meter rounded");
                 loader.item.availableWidth = 550; Colours.themeOverride = "OsakaJade"; },
         () => { shows(["4% left", "94% left"]); geometry(loader.item);
-                rows(["Codex, Weekly, Unavailable", "Antigravity · Gemini Models, 5-hour, 94% left", "Antigravity · Gemini Models, Weekly, 4% left"]);
+                rows(["Codex, Weekly, Unavailable", "Claude, 5-hour, 94% left", "Claude, Weekly, 4% left"]);
                 // A new lower week must update in place, not displace another provider's row.
                 AgentUsage.providers = [week, ...AgentUsage.providers]; AgentUsage.codexUpdatedMs = Date.now(); },
-        () => { rows(["Codex, Weekly, 0% left", "Antigravity · Gemini Models, 5-hour, 94% left", "Antigravity · Gemini Models, Weekly, 4% left"]);
+        () => { rows(["Codex, Weekly, 0% left", "Claude, 5-hour, 94% left", "Claude, Weekly, 4% left"]);
                 loader.item.availableWidth = 380; },
         () => { shows(["4% left", "94% left"], ["10% low"]); geometry(loader.item);
                 console.log("CHECK: one ordinary row per limit, in scope and period order at both widths");
                 Colours.themeOverride = "";
-                settings.showAntigravity = false; AgentUsage.providers = []; },
+                settings.showClaude = false; AgentUsage.claudeFiveHourQuota = null; AgentUsage.providers = []; },
         () => { refs(1); loader.visible = false; },
         () => { refs(0); loader.visible = true; },
         () => { refs(1); host.visible = false; },

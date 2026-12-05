@@ -13,7 +13,8 @@ ShellRoot {
             if (root.phase === 0) {
                 if (AgentUsage.pollingActive) return;
                 // Honour the Codex service switch even with two wide bars.
-                Config.services.agentUsage.showCodex = false;
+                // These non-default values prove the legacy JSON was loaded.
+                if (Config.services.agentUsage.showCodex || !Config.services.agentUsage.showClaude) return;
                 AgentUsage.addCodexView();
                 AgentUsage.addCodexView();
                 if (AgentUsage.pollingActive) return;
@@ -43,6 +44,13 @@ ShellRoot {
                 if (AgentUsage.claudeLoading || AgentUsage.claudeQuota?.usedPercent !== 67) return;
                 AgentUsage.removeClaudeView();
                 if (AgentUsage.pollingActive) return;
+                Config.services.agentUsage.showCodex = Config.services.agentUsage.showClaude = false;
+                AgentUsage.openDetails();
+                AgentUsage.refresh();
+            } else if (root.phase === 5) {
+                // Legacy opt-in alone cannot acquire anything, even on explicit refresh.
+                if (AgentUsage.pollingActive || AgentUsage.loading || AgentUsage.providers.length) { Qt.quit(); return; }
+                AgentUsage.removeView();
                 console.log("QUOTA_OK"); Qt.quit();
             }
             root.phase++;

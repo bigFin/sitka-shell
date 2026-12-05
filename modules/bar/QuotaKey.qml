@@ -19,8 +19,7 @@ OptionalBarKey {
     description: tracks.item?.description ?? mark.description
     readonly property bool separate: Config.bar.quotaDisplay === "side-by-side"
     readonly property var settings: Config.services.agentUsage
-    readonly property int total: Number(settings.showCodex) + Number(settings.showClaude) + Number(settings.showAntigravity)
-    readonly property int pair: Math.min(2, total)
+    readonly property int total: Number(settings.showCodex) + Number(settings.showClaude)
     readonly property var weeklyInputs: separate ? Quota.windows(settings, AgentUsage.providers) : []
     readonly property var reports: separate ? Reports.reportRows(weeklyInputs, settings, AgentUsage) : []
     // Use the same row objects for the named slots and the details projection.
@@ -29,7 +28,6 @@ OptionalBarKey {
         function add(provider, title, matches) { list.push({provider, title, row:matches.length === 1 ? matches[0] : null}); }
         if (settings.showCodex) add("codex", qsTr("Codex weekly"), weeklyInputs.filter(r => r.title === qsTr("Codex weekly")));
         if (settings.showClaude) add("claude", qsTr("Claude weekly"), weeklyInputs.filter(r => r.provider === "claude" && r.weekly));
-        if (settings.showAntigravity) list.push({provider:"antigravity", title:Quota.geminiTitle, row:Quota.geminiWeek(weeklyInputs)});
         return list;
     }
     function hidden(n: int): int {
@@ -41,10 +39,9 @@ OptionalBarKey {
         const gutter = Math.max(24, Math.ceil(countMetrics.advanceWidth("+" + hidden(n))) + 2);
         return Quota.bankWidth(n, reset, gutter);
     }
-    readonly property int minBank: bank(pair, false)
-    readonly property int pairWithReset: bank(pair, true)
-    readonly property int capacity: !separate || expansionRoom < minBank ? 0
-        : expansionRoom >= bank(total, true) ? total : pair
+    readonly property int minBank: bank(total, false)
+    readonly property int pairWithReset: bank(total, true)
+    readonly property int capacity: separate && expansionRoom >= minBank ? total : 0
     readonly property bool withReset: expansionRoom >= bank(capacity, true)
     width: capacity ? bank(capacity, withReset)
         : expansionRoom >= 108 ? 108 : expansionRoom >= 56 ? 56 : compactWidth
@@ -75,7 +72,6 @@ OptionalBarKey {
     }
     QuotaKeyMark {
         id: mark
-        geminiOnly: root.separate
         visible: !root.capacity
         anchors.centerIn: parent
         width: root.width - (root.width <= root.compactWidth ? 6 : 12)

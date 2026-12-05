@@ -35,7 +35,7 @@ QtObject {
     function openDetails() { refs++ }
     function removeView() { refs-- }
 }`);
-    for (const name of ['CodingUsage.qml', 'QuotaDetails.qml', 'IrisMeterDeck.qml', 'IrisCaliper.qml'])
+    for (const name of ['CodingUsage.qml', 'QuotaDetails.qml'])
         copyFileSync(repo('modules/dashboard/' + name), join(dir, 'modules/dashboard', name));
     copyFileSync(repo('tests/qt/hudUsage.qml'), join(dir, 'shell.qml'));
     const result = spawnSync(qs, ['--no-color', '-p', dir], { encoding: 'utf8', timeout: 10000, env: {

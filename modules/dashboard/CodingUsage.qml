@@ -87,7 +87,7 @@ Flickable {
             color: Colours.palette.m3onSurfaceVariant
             font.pointSize: Config.appearance.font.size.small
         }
-        QuotaDetails { id: details; Layout.fillWidth: true; insetLead: Colours.instrumentTop }
+        QuotaDetails { id: details; Layout.fillWidth: true }
         Repeater {
             model: ["codex", "claude", "antigravity"]
             delegate: StyledText {

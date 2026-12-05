@@ -29,10 +29,9 @@ function reportRows(ordinary, settings, service) {
     return rows;
 }
 
-function groups(ordinary, featured, settings, service) {
+function groups(ordinary, settings, service) {
     const groups = [];
     for (const row of reportRows(ordinary, settings, service)) {
-        if (row === featured) continue;
         const name = scope(row);
         let group = groups.find(g => g.name === name);
         if (!group) { group = {name, provider: row.provider, rows: []}; groups.push(group); }

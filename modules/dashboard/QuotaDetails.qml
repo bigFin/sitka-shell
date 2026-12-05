@@ -11,13 +11,10 @@ import QtQuick.Layouts
 Column {
     id: root
     spacing: Config.appearance.spacing.normal
-    property bool insetLead: false
     readonly property var settings: Config.services.agentUsage
     readonly property bool enabledProviders: settings.showCodex || settings.showClaude || !!settings.showAntigravity
     readonly property var windows: Quota.windows(settings, AgentUsage.providers)
-    readonly property var reading: Quota.summary(windows, AgentUsage, Time)
-    readonly property var lead: reading.lowest
-    readonly property var groups: Reports.groups(windows, lead, settings, AgentUsage)
+    readonly property var groups: Reports.groups(windows, settings, AgentUsage)
     readonly property color lowText: Colours.light ? Colours.palette.m3onErrorContainer : Colours.quotaWarning
 
     function observed(provider: string): string {
@@ -52,9 +49,8 @@ Column {
     component Rail: Rectangle {
         id: rail
         required property real remaining
-        property bool major: false
-        color: root.insetLead && major && !Colours.jade ? "#100e15" : Colours.palette.m3surfaceContainerLowest
-        implicitHeight: major ? 21 : 10
+        color: Colours.palette.m3surfaceContainerLowest
+        implicitHeight: 10
         Accessible.ignored: true
         Rectangle {
             width: parent.width
@@ -64,88 +60,12 @@ Column {
         }
         QuotaIcon {
             anchors.fill: parent
-            anchors.margins: rail.major ? 4 : 2
-            slots: rail.major ? 24 : 8
-            gap: rail.major ? 3 : 1
+            anchors.margins: 2
+            slots: 8
+            gap: 1
             remaining: rail.remaining
             ink: Colours.palette.m3primary
             warningInk: Colours.quotaWarning
-        }
-    }
-    Item {
-        id: feature
-        width: root.width
-        visible: root.enabledProviders
-        readonly property bool calibrated: root.insetLead && Colours.jade && !!root.lead && width >= 440
-        implicitHeight: (calibrated ? instrument.implicitHeight : featureData.implicitHeight) + (root.insetLead ? 22 : 0)
-        Accessible.role: Accessible.StaticText
-        Accessible.name: root.lead ? [basis.text, Reports.scope(root.lead), Reports.period(root.lead), balance.text, root.reset(root.lead, true), root.observed(root.lead.provider), root.pending(root.lead) ? qsTr("Refreshing…") : ""].filter(Boolean).join(", ") : [basis.text, balance.text].join(", ")
-        Loader {
-            active: root.insetLead
-            anchors.fill: parent
-            sourceComponent: IrisMeterDeck {}
-        }
-        Loader {
-            id: instrument
-            active: feature.calibrated
-            width: featureData.width
-            anchors.centerIn: parent
-            sourceComponent: IrisCaliper {
-                remaining: root.reading.left
-                percent: root.lead ? Quota.percentLeft(root.lead.quota.usedPercent) : ""
-                context: basis.text
-                scope: scopeLabel.text
-                resetNote: note.text
-            }
-        }
-        ColumnLayout {
-            id: featureData
-            visible: !feature.calibrated
-            anchors.centerIn: parent
-            width: Math.max(0, feature.width - (root.insetLead ? 28 : 0))
-            spacing: 3
-            Caption {
-                id: basis
-                Layout.fillWidth: true
-                text: root.reading.incomplete ? qsTr("Lowest known weekly balance") : qsTr("Lowest weekly balance")
-            }
-            GridLayout {
-                Layout.fillWidth: true
-                columns: featureData.width >= 280 ? 2 : 1
-                rowSpacing: 0
-                columnSpacing: 8
-                StyledText {
-                    id: scopeLabel
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    visible: !!root.lead
-                    text: root.lead ? qsTr("%1 · %2").arg(Reports.scope(root.lead)).arg(Reports.period(root.lead)) : ""
-                    wrapMode: Text.Wrap
-                    font.weight: Font.DemiBold
-                    Accessible.ignored: true
-                }
-                StyledText {
-                    id: balance
-                    Layout.fillWidth: !root.lead
-                    wrapMode: Text.Wrap
-                    text: root.lead ? root.amount(root.lead) : qsTr("No current reading")
-                    font.weight: Font.DemiBold
-                    font.pointSize: root.lead ? Config.appearance.font.size.large : Config.appearance.font.size.smaller
-                    color: root.lead && root.reading.left <= 10 ? root.lowText : Colours.palette.m3onSurface
-                    Accessible.ignored: true
-                }
-            }
-            Rail {
-                major: true
-                Layout.fillWidth: true
-                remaining: root.reading.left
-            }
-            Caption {
-                id: note
-                Layout.fillWidth: true
-                visible: text.length > 0
-                text: root.lead ? [root.reset(root.lead, false), root.observed(root.lead.provider), root.pending(root.lead) ? qsTr("Refreshing…") : ""].filter(Boolean).join("   ·   ") : ""
-            }
         }
     }
     Repeater {
@@ -159,9 +79,9 @@ Column {
             spacing: 3
             Rectangle {
                 Layout.fillWidth: true
-                visible: !root.insetLead || group.index > 0
+                visible: group.index > 0
                 implicitHeight: 1
-                color: root.insetLead ? Qt.alpha(Colours.palette.m3outlineVariant, 0.5) : Colours.palette.m3outlineVariant
+                color: Colours.instrumentTop ? Qt.alpha(Colours.palette.m3outlineVariant, 0.5) : Colours.palette.m3outlineVariant
                 Accessible.ignored: true
             }
             GridLayout {

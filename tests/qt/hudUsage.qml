@@ -33,7 +33,18 @@ ShellRoot {
     function shows(wanted, absent = []) {
         const actual = labels();
         check(wanted.every(s => actual.includes(s)) && absent.every(s => !actual.includes(s)), JSON.stringify(actual));
+        check(!actual.some(s => s.startsWith("Lowest ") || s === "10% low"), "unexpected featured reading: " + JSON.stringify(actual));
         check(!actual.some(s => s.includes("PRIVATE")), "raw diagnostic or plan disclosed");
+    }
+    function rowNames(item = details) {
+        if (!item.visible) return [];
+        const own = item.Accessible.role === Accessible.StaticText && !item.Accessible.ignored && item.Accessible.name ? [item.Accessible.name] : [];
+        return own.concat(...item.children.map(c => rowNames(c)));
+    }
+    function rows(expected) {
+        const names = rowNames();
+        check(names.length === expected.length && expected.every((s, i) => names[i] === s || names[i].startsWith(s + ", ")),
+              "unexpected Usage rows: " + JSON.stringify(names));
     }
     function refs(count) { check(AgentUsage.refs === count, "expected " + count + " views; got " + AgentUsage.refs); }
     function find(item, predicate) {
@@ -59,9 +70,9 @@ ShellRoot {
                 settings.showClaude = true; AgentUsage.claudeError = "PRIVATE_ERROR"; },
         () => { shows(["Claude", "Weekly", "Unavailable", "Loading…"]); AgentUsage.claudeError = ""; AgentUsage.codexLoading = false;
                 settings.showAdditionalCodexLimits = true; AgentUsage.providers = [week, modelLimit, claude]; },
-        () => { shows(["Codex · Weekly", "Claude", "Weekly", "Codex · Model limit", "0% left", "100% left", "<1% left", claude.resetText], ["Loading…", "Unavailable"]);
+        () => { shows(["Codex", "Claude", "Weekly", "Codex · Model limit", "0% left", "100% left", "<1% left", claude.resetText], ["Loading…", "Unavailable"]);
                 check(labels().filter(s => s.startsWith("Resets ")).length === 2, "invented reset"); geometry(loader.item);
-                check(details.lead.title === "Codex weekly" && details.reading.left === 0 && details.groups.length === 2, "lead must be a fresh week; do not duplicate the winning row");
+                rows(["Codex, Weekly, 0% left", "Codex · Model limit, Window not reported, <1% left", "Claude, Weekly, 100% left"]);
                 check(labels(loader.item).includes("Plan · Codex: PRIVATE_PLAN"), "missing HUD plan information");
                 check(find(loader.item, i => i.Accessible.name.startsWith("Claude, Weekly, 100% left, Resets Fri 9am, As of ")), "missing accessible reading");
                 check(find(loader.item, i => i.Accessible.name.includes(new Date(week.resetsAt).toLocaleString(Qt.locale(), Locale.ShortFormat))), "missing exact reset");
@@ -74,7 +85,6 @@ ShellRoot {
                     check(Colours.knownThemes.includes(name), "unregistered " + name);
                     Colours.themeOverride = name;
                     check(Colours.graphite && !Colours.light, "wrong finish: " + name);
-                    check(details.insetLead === (name === "IrisInk"), "wrong meter deck: " + name);
                     check(Qt.colorEqual(details.lowText, Colours.palette.warning) && !Qt.colorEqual(details.lowText, Colours.palette.m3error), "quota advisory must differ from failure: " + name);
                     shows(["0% left", "<1% left", "100% left"], ["0.001% left"]);
                 }
@@ -82,18 +92,20 @@ ShellRoot {
                 check(Qt.colorEqual(details.lowText, Colours.sunGraphite.m3error), "Graphite warning changed on return");
                 shows(["0% left", "<1% left"], ["Low · 0% left"]);
                 AgentUsage.codexError = "PRIVATE_FAILURE"; AgentUsage.codexLoading = true; },
-        () => { shows(["Stale", "Last: 0% left", "100% left", "Lowest known weekly balance"], ["0% left", "<1% left"]);
-                check(details.lead.title === "Claude weekly", "stale provider incorrectly retained the lead");
+        () => { shows(["Stale", "Last: 0% left", "100% left"], ["0% left", "<1% left"]);
+                rows(["Codex, Weekly, Stale, Last: 0% left", "Codex · Model limit, Window not reported, Stale, Last: <1% left",
+                      "Claude, Weekly, 100% left, Resets Fri 9am"]);
+                check(rowNames()[0].endsWith(", Refreshing…") && !rowNames()[0].includes("Resets"), "stale week advertised a reset or lost retry status");
                 check(labels(loader.item).includes("Codex: PRIVATE_FAILURE"), "missing HUD diagnostic");
                 console.log("CHECK: failed cached read stays stale on retry; Claude independent");
                 AgentUsage.codexLoading = false; AgentUsage.codexError = ""; AgentUsage.providers = [modelLimit, claude]; },
         () => { shows(["Codex", "Weekly", "Unavailable", "Codex · Model limit", "<1% left"], ["Stale"]); settings.showAdditionalCodexLimits = false;
                 AgentUsage.providers = [claude]; settings.showCodex = false; },
-        () => { shows(["Claude · Weekly", "100% left"], ["Codex · Model limit", "Codex"]); refs(1); settings.showClaude = false; },
+        () => { shows(["Claude", "Weekly", "100% left"], ["Codex · Model limit", "Codex"]); rows(["Claude, Weekly, 100% left"]); refs(1); settings.showClaude = false; },
         () => { refs(0); shows(["No providers enabled"], ["Claude", "Codex"]); settings.showCodex = true;
                 AgentUsage.codexFiveHourQuotas = [Object.assign({}, week, {usedPercent:1}), Object.assign({}, modelLimit, {usedPercent:2})]; },
         () => { shows(["5-hour", "99% left", "Weekly", "Unavailable"], ["98% left"]);
-                check(!details.lead, "short quota filled a missing default week"); settings.showAdditionalCodexLimits = true; },
+                rows(["Codex, 5-hour, 99% left", "Codex, Weekly, Unavailable"]); settings.showAdditionalCodexLimits = true; },
         () => { shows(["Codex · Model limit", "98% left"]); AgentUsage.codexFiveHourQuotas = [];
                 settings.showAntigravity = true;
                 AgentUsage.providers = [{provider:"antigravity", group:"Report group", name:"Antigravity · Report group · 5h", window:"5h", usedPercent:null},
@@ -101,21 +113,22 @@ ShellRoot {
         () => { shows(["Antigravity · Report group", "model", "62% left"], ["5-hour"]);
                 const bucket = (window, left) => ({provider:"antigravity", group:"Gemini Models", name:"Antigravity · Gemini Models · " + window, window, usedPercent:100-left});
                 AgentUsage.providers = [bucket("weekly", 3.60282994806767), bucket("5h", 94.2963659763362)]; },
-        () => { shows(["Antigravity · Gemini Models · Weekly", "4% left", "5-hour", "94% left"]); geometry(loader.item);
-                check(find(details, i => i.Accessible.name.includes("Gemini Models, Weekly, 4% left")), "featured accessible balance");
-                check(find(details, i => i.Accessible.name.includes("Gemini Models, 5-hour, 94% left")), "secondary accessible balance");
+        () => { shows(["Antigravity · Gemini Models", "Weekly", "4% left", "5-hour", "94% left"]); geometry(loader.item);
+                rows(["Codex, Weekly, Unavailable", "Antigravity · Gemini Models, 5-hour, 94% left", "Antigravity · Gemini Models, Weekly, 4% left"]);
                 const arabic = Qt.locale("ar_EG");
                 check(Quota.percentLeft(6, arabic) === "٩٤" + arabic.percent, "locale digits and percent sign");
                 check(Quota.percentLeft(Number.EPSILON) === ">99%", "tiny usage incorrectly printed as full");
-                check(details.reading.left > 3.60 && details.reading.left < 3.61, "raw weekly balance rounded");
+                const meter = find(details, i => i.visible && i.remaining > 3.60 && i.remaining < 3.61);
+                check(meter, "raw weekly meter rounded");
                 loader.item.availableWidth = 550; Colours.themeOverride = "OsakaJade"; },
-        () => { shows(["4%", "left", "10% low", "100%", "94% left"], ["4% left"]); geometry(loader.item);
-                const meter = find(details, i => i.visible && i.slots === 50);
-                check(meter && meter.remaining === details.reading.left, "scale must use the raw lead");
-                check(find(details, i => i.Accessible.name.includes("Gemini Models, Weekly, 4% left")), "missing calibrated accessible balance");
+        () => { shows(["4% left", "94% left"]); geometry(loader.item);
+                rows(["Codex, Weekly, Unavailable", "Antigravity · Gemini Models, 5-hour, 94% left", "Antigravity · Gemini Models, Weekly, 4% left"]);
+                // A new lower week must update in place, not displace another provider's row.
+                AgentUsage.providers = [week, ...AgentUsage.providers]; AgentUsage.codexUpdatedMs = Date.now(); },
+        () => { rows(["Codex, Weekly, 0% left", "Antigravity · Gemini Models, 5-hour, 94% left", "Antigravity · Gemini Models, Weekly, 4% left"]);
                 loader.item.availableWidth = 380; },
         () => { shows(["4% left", "94% left"], ["10% low"]); geometry(loader.item);
-                console.log("CHECK: calibrated raw lead and threshold legend; compact Iris fallback");
+                console.log("CHECK: one ordinary row per limit, in scope and period order at both widths");
                 Colours.themeOverride = "";
                 settings.showAntigravity = false; AgentUsage.providers = []; },
         () => { refs(1); loader.visible = false; },

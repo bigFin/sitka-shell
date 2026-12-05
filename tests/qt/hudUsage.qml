@@ -85,10 +85,16 @@ ShellRoot {
                     check(Colours.knownThemes.includes(name), "unregistered " + name);
                     Colours.themeOverride = name;
                     check(Colours.graphite && !Colours.light, "wrong finish: " + name);
+                    check(Qt.colorEqual(Colours.interactionInk, Colours.palette.m3primary), "non-Jade interaction changed: " + name);
                     check(Qt.colorEqual(details.lowText, Colours.palette.warning) && !Qt.colorEqual(details.lowText, Colours.palette.m3error), "quota advisory must differ from failure: " + name);
                     shows(["0% left", "<1% left", "100% left"], ["0.001% left"]);
                 }
+                Colours.themeOverride = "OsakaJade";
+                check(Qt.colorEqual(details.lowText, "#FF8B48"), "Jade low quota must use copper");
+                check(Qt.colorEqual(Colours.interactionInk, "#D5BB84") && Qt.colorEqual(Colours.palette.m3primary, "#8CD3CB"), "Jade interaction must not recolor healthy readouts");
+                check(Qt.colorEqual(Colours.palette.warning, "#E5C736") && Qt.colorEqual(Colours.palette.m3error, "#DB9F9C"), "Jade system warning or failure changed");
                 Colours.themeOverride = "";
+                check(Qt.colorEqual(Colours.interactionInk, Colours.palette.m3primary), "Graphite interaction changed on return");
                 check(Qt.colorEqual(details.lowText, Colours.sunGraphite.m3error), "Graphite warning changed on return");
                 shows(["0% left", "<1% left"], ["Low · 0% left"]);
                 AgentUsage.codexError = "PRIVATE_FAILURE"; AgentUsage.codexLoading = true; },

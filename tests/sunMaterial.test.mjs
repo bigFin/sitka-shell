@@ -46,9 +46,10 @@ test('both Sun finishes share drawer relief, trim and selection; other themes ke
     const Qt = {alpha: (v, a) => [v, a], tint: (base, accent) => [base, ...accent]};
     assert.equal(ink({palette, sunMaterial: true, instrumentTop: false}, Qt), 'iris base');
     assert.equal(ink({palette, sunMaterial: false, instrumentTop: false}, Qt), 'legacy');
-    assert.deepEqual(ink({palette, sunMaterial: true, instrumentTop: true}, Qt), ['iris base', 'accent', 0.075]);
+    for (const interactionInk of [palette.m3primary, 'brass'])
+        assert.deepEqual(ink({palette, interactionInk, sunMaterial: true, instrumentTop: true}, Qt), ['iris base', interactionInk, 0.075]);
     assert.match(list, /opacity: Colours\.sunMaterial \? 1 : 0\.62/);
-    assert.match(list, /color: Colours\.palette\.m3primary\s+visible: Colours\.sunMaterial/);
+    assert.match(list, /color: Colours\.interactionInk\s+visible: Colours\.sunMaterial/);
 });
 
 test('attached drawer material does not leak to the sidebar or sibling finishes', () => {

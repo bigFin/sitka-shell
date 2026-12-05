@@ -17,7 +17,9 @@ Singleton {
     readonly property bool jade: themeName === "OsakaJade"
     readonly property bool instrumentTop: Config.bar.layout === "top" && (jade || themeName === "IrisInk")
     readonly property color instrumentLip: jade ? palette.m3secondary : "#8c7aaa"
-    readonly property color keyEnamel: jade ? palette.success : "#baa0e0"
+    readonly property color jadeInteraction: "#D5BB84"
+    readonly property color interactionInk: jade ? jadeInteraction : palette.m3primary
+    readonly property color keyEnamel: jade ? jadeInteraction : "#baa0e0"
     readonly property color keyRim: jade ? palette.m3onSurface : "#f2e4ff"
     readonly property M3Palette graphiteColourway: themeName === "LichenSlate" ? lichenSlate : themeName === "IrisInk" ? irisInk : themeName === "OsakaJade" ? osakaJade : null
     readonly property bool graphite: themeName === "SunGraphite" || !!graphiteColourway
@@ -25,7 +27,7 @@ Singleton {
     readonly property bool sunTopDrawer: Config.bar.layout === "top" && sunMaterial
     readonly property M3Palette palette: themeName === "SunWorkstation" ? sunWorkstation : graphiteColourway ? graphiteColourway : graphite ? sunGraphite : themeName === "Observatory" ? observatory : current
     // Low remaining quota is an advisory, not a failed refresh. Preserve legacy inks.
-    readonly property color quotaWarning: graphiteColourway ? palette.warning : palette.m3error
+    readonly property color quotaWarning: jade ? "#FF8B48" : graphiteColourway ? palette.warning : palette.m3error
     readonly property color launcherSecondaryText: sunMaterial ? palette.m3onSurfaceVariant : palette.m3outline
     readonly property M3TPalette tPalette: M3TPalette {}
     readonly property M3Palette current: M3Palette {}

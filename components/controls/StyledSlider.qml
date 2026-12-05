@@ -16,7 +16,7 @@ Slider {
             Rectangle {
                 visible: root.visualFocus
                 anchors.fill: parent; anchors.margins: -2
-                color: "transparent"; border.width: 1; border.color: Colours.palette.m3primary
+                color: "transparent"; border.width: 1; border.color: Colours.interactionInk
             }
             Rectangle {
                 width: parent.width; height: 3; y: Math.floor(parent.height / 2) - 1
@@ -24,7 +24,7 @@ Slider {
                 Rectangle {
                     x: root.mirrored ? parent.width - width : 0
                     width: root.position * parent.width; height: parent.height
-                    color: Colours.palette.m3primary
+                    color: Colours.interactionInk
                 }
             }
             Repeater {
@@ -48,7 +48,7 @@ Slider {
 
             implicitWidth: root.handle.x - root.implicitHeight / 6
 
-            color: Colours.palette.m3primary
+            color: Colours.interactionInk
             radius: Config.appearance.rounding.full
             topRightRadius: root.implicitHeight / 15
             bottomRightRadius: root.implicitHeight / 15
@@ -78,7 +78,7 @@ Slider {
         implicitHeight: root.calibrated ? 14 : root.implicitHeight
         enableFillets: !root.calibrated && Config.appearance.enableFilletEffects
         dithered: !root.calibrated
-        color: root.calibrated && root.activeFocus ? Colours.palette.m3onSurface : Colours.palette.m3primary
+        color: root.calibrated && root.activeFocus ? Colours.palette.m3onSurface : Colours.interactionInk
         radius: root.calibrated ? 0 : Config.appearance.rounding.full
 
         MouseArea {

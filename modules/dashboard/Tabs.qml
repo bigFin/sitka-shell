@@ -81,7 +81,7 @@ Item {
             anchors.right: parent.right
             implicitHeight: parent.implicitHeight * 2
 
-            color: Colours.palette.m3primary
+            color: Colours.interactionInk
             enableFillets: !Colours.sunTopDrawer && Config.appearance.enableFilletEffects
             radius: Colours.sunTopDrawer ? 0 : Config.appearance.rounding.full
             dithered: !Colours.sunTopDrawer
@@ -202,7 +202,7 @@ Item {
 
                     anchors.fill: parent
 
-                    color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                    color: tab.current ? Colours.interactionInk : Colours.palette.m3onSurface
                     // Keyboard focus has its own ink outline; don't wash out
                     // the small legends by adding a second focus fill.
                     enableFillets: !Colours.sunTopDrawer && Config.appearance.enableFilletEffects
@@ -219,7 +219,7 @@ Item {
                     id: ripple
 
                     radius: Config.appearance.rounding.full
-                    color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                    color: tab.current ? Colours.interactionInk : Colours.palette.m3onSurface
                     opacity: 0
 
                     transform: Translate {
@@ -233,7 +233,7 @@ Item {
                     anchors.margins: 2
                     visible: Colours.sunTopDrawer && tab.visualFocus
                     color: "transparent"
-                    border.color: Colours.palette.m3onSurface
+                    border.color: Colours.jade ? Colours.interactionInk : Colours.palette.m3onSurface
                     border.width: 2
                 }
             }
@@ -247,7 +247,7 @@ Item {
                 anchors.bottomMargin: tab.inlineLegend ? Math.round((mouse.height - height) / 2) : 0
 
                 text: tab.iconName
-                color: tab.current ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                color: tab.current ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
                 fill: tab.current ? 1 : 0
                 font.pointSize: Colours.sunTopDrawer ? Config.appearance.font.size.normal : Config.appearance.font.size.large
 
@@ -270,7 +270,7 @@ Item {
                 font.bold: Colours.sunTopDrawer && tab.current
                 // Spend the signal ink on the symbol and underline. The legend
                 // stays readable even over the brightest hovered graphite grain.
-                color: tab.current ? (Colours.sunTopDrawer ? Colours.palette.m3onSurface : Colours.palette.m3primary) : Colours.palette.m3onSurfaceVariant
+                color: tab.current ? (Colours.sunTopDrawer ? Colours.palette.m3onSurface : Colours.interactionInk) : Colours.palette.m3onSurfaceVariant
             }
         }
     }

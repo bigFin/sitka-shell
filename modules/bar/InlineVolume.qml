@@ -33,7 +33,7 @@ Item {
         SpeakerMark {
             anchors.centerIn: parent
             silent: !root.ready || Audio.muted
-            ink: speaker.containsMouse || root.selected ? Colours.palette.m3primary : Colours.palette.m3onSurface
+            ink: speaker.containsMouse || root.selected ? Colours.interactionInk : Colours.palette.m3onSurface
         }
     }
 
@@ -70,7 +70,7 @@ Item {
 
         // Paint the confirmed reading, not a second locally cached volume.
         readonly property real fill: Math.max(0, Math.min(1, Audio.volume))
-        readonly property color activeInk: Audio.muted ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3primary
+        readonly property color activeInk: Audio.muted ? Colours.palette.m3onSurfaceVariant : Colours.interactionInk
         background: Rectangle {
             x: slider.leftPadding + slider.handle.width / 2
             y: Math.round((slider.height - height) / 2)

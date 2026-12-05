@@ -26,9 +26,9 @@ Controls.Button {
     Keys.onEnterPressed: e => { if (!e.isAutoRepeat) click(); }
     background: Rectangle {
         radius: root.flatEntry ? 0 : Config.appearance.rounding.small
-        color: root.emphasized ? Colours.palette.m3primary : root.flatEntry ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surface
+        color: root.emphasized ? Colours.interactionInk : root.flatEntry ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surface
         border.width: root.activeFocus ? 2 : 0
-        border.color: root.ink
+        border.color: Colours.jade && !root.emphasized ? Colours.interactionInk : root.ink
         Rectangle {
             anchors.fill: parent; radius: parent.radius
             color: root.ink; opacity: root.down ? 0.12 : root.hovered ? 0.06 : 0

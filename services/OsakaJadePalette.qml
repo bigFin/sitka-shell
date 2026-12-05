@@ -1,7 +1,7 @@
 import QtQuick
 
 // From Omarchy's Osaka Jade colors.toml. Use brighter companion inks for small
-// printed legends on glass; reserve the original jade accent for trim and keys.
+// printed legends on glass. Readout ink stays jade; controls use brass.
 CeramicGlazePalette {
     m3surface: "#111c18"
     m3surfaceContainerLowest: "#090f0d"

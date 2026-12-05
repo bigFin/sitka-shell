@@ -143,12 +143,12 @@ ColumnLayout {
         dithered: !Colours.instrumentTop
         radius: Colours.instrumentTop ? 0 : Config.appearance.rounding.normal
         border.width: Colours.instrumentTop && activeFocus ? 2 : 0
-        border.color: Colours.palette.m3primary
+        border.color: Colours.interactionInk
 
         Rectangle {
             visible: Colours.instrumentTop && toggle.active
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            width: 3; height: 16; color: Colours.palette.m3primary
+            width: 3; height: 16; color: Colours.interactionInk
         }
         color: toggle.active
             ? Colours.palette.m3primaryContainer

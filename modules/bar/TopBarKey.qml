@@ -28,8 +28,8 @@ MouseArea {
         visible: !key.inlineInstrument || key.containsMouse || key.activeFocus || key.selected
         dithered: !key.enamelKey && !key.inlineInstrument
         border.width: key.activeFocus ? 1 : 0
-        border.color: key.selected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-        color: key.enamelKey && key.selected ? Colours.keyEnamel : key.selected ? Colours.palette.m3primary
+        border.color: key.selected ? Colours.palette.m3onPrimary : Colours.jade ? Colours.interactionInk : Colours.palette.m3onSurface
+        color: key.enamelKey && key.selected ? Colours.keyEnamel : key.selected ? Colours.interactionInk
              : key.inlineInstrument && key.pressed ? Colours.palette.m3surfaceContainerHighest
              : key.containsMouse ? Colours.palette.m3surfaceContainerHigh
              : key.enamelKey || key.inlineInstrument ? "transparent" : Colours.tPalette.m3surfaceContainer

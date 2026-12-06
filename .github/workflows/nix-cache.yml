@@ -36,12 +36,17 @@ jobs:
           test -x result/bin/sitka-ipc
 
       - name: Install the Cachix client from the locked nixpkgs
+        id: cachix
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CACHIX_CACHE_NAME != ''
-        run: nix build --no-update-lock-file --inputs-from . nixpkgs#cachix --out-link cachix-client
+        run: |
+          client=$(nix build --no-update-lock-file --inputs-from . --no-link --print-out-paths 'nixpkgs#cachix^bin')
+          test -x "$client/bin/cachix"
+          echo "bin=$client/bin/cachix" >> "$GITHUB_OUTPUT"
 
       - name: Publish the package and its runtime dependencies
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CACHIX_CACHE_NAME != ''
         env:
+          CACHIX_BIN: ${{ steps.cachix.outputs.bin }}
           CACHE_NAME: ${{ vars.CACHIX_CACHE_NAME }}
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
@@ -49,4 +54,4 @@ jobs:
             echo "::notice::Build only: set the CACHIX_AUTH_TOKEN repository secret to publish."
             exit 0
           fi
-          ./cachix-client/bin/cachix push "$CACHE_NAME" "$(readlink -f result)"
+          "$CACHIX_BIN" push "$CACHE_NAME" "$(readlink -f result)"

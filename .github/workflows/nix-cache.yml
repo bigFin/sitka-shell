@@ -1,0 +1,52 @@
+name: Build Nix package
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+
+      - name: Build Sitka Shell from the lock file
+        run: |
+          nix build --no-update-lock-file --print-build-logs '.#packages.${{ matrix.system }}.sitka-shell'
+          test -x result/bin/sitka-shell
+          test -x result/bin/sitka-ipc
+
+      - name: Install the Cachix client from the locked nixpkgs
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CACHIX_CACHE_NAME != ''
+        run: nix build --no-update-lock-file --inputs-from . nixpkgs#cachix --out-link cachix-client
+
+      - name: Publish the package and its runtime dependencies
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CACHIX_CACHE_NAME != ''
+        env:
+          CACHE_NAME: ${{ vars.CACHIX_CACHE_NAME }}
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          if [[ -z "$CACHIX_AUTH_TOKEN" ]]; then
+            echo "::notice::Build only: set the CACHIX_AUTH_TOKEN repository secret to publish."
+            exit 0
+          fi
+          ./cachix-client/bin/cachix push "$CACHE_NAME" "$(readlink -f result)"

@@ -27,3 +27,22 @@ offscreen rendering and stub actions, not the live desktop or system controls.
 
 Commit subjects should be short and imperative. A conventional prefix such as
 `fix:`, `feat:`, `docs:`, or `chore:` is preferred.
+
+## Nix binary cache
+
+GitHub Actions builds `.#sitka-shell` on native `x86_64-linux` and
+`aarch64-linux` runners for pull requests and pushes to `main`. It works as
+build-only CI until a maintainer enables Cachix.
+
+1. Create or choose a Cachix cache. Choose a public cache if other users
+   should be able to download the package without signing in.
+2. In the GitHub repository's **Settings → Secrets and variables → Actions**,
+   add `CACHIX_AUTH_TOKEN` as a **secret** with write access to that cache.
+   Set the **variable** `CACHIX_CACHE_NAME` to its name.
+3. Run **Build Nix package** manually on `main`, or push a change to `main`.
+   After a successful build, the job uploads the package and its runtime
+   dependencies. Pull request jobs only build.
+
+After the first upload, a user can run `cachix use <cache-name>` and build
+`github:bigFin/sitka-shell/<commit>#sitka-shell` at the published commit.
+Nix will substitute matching store paths from the cache.

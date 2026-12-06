@@ -14,6 +14,8 @@ Field Notes is selected.
 
 Prefer a light finish? See [Rose Vellum in Themes and transparency](#themes-and-transparency).
 
+Wallpaper in the Osaka Jade and Rose Vellum screenshots: [*Misty conifer forest landscape* on Magnific](https://www.magnific.com/free-photo/misty-conifer-forest-landscape_427022712.htm).
+
 ## Features
 
 - Left or top bar with workspaces, tray, coding-agent quotas, status, clock, and configurable entries

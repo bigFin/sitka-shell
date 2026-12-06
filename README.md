@@ -321,8 +321,19 @@ buckets are opt-in:
 }
 ```
 
-**Optional: Antigravity Gemini weekly.** Sitka never starts Antigravity or queries
-its quota. You can publish the weekly balance that an already-running interactive
+**Optional: Antigravity Gemini weekly.** To check the balance occasionally,
+set `services.agentUsage.pollAntigravity` to `true` in this host's `shell.json`.
+Sitka uses the signed-in local `agy -p "/usage" --output-format json` (verified
+with CLI 1.5.18). This read-only command does not start a model turn. The bar
+and Usage drawer share one check while either is visible. Attempts are spaced
+about 15–20 minutes apart, including after failures; reopening the drawer does
+not bypass the host's cooldown. A recent local status-line reading can satisfy
+the check without running `agy`. If a poll fails, the last balance can be shown
+for up to 45 minutes from observation, but never past its reported reset.
+Hosts do not exchange quota or credentials. No status-line setup is needed
+for polling.
+
+For **passive-only** use, leave polling off. You can publish the weekly balance that an already-running interactive
 CLI sends to its [status-line command](https://antigravity.google/docs/cli/statusline).
 Nothing is configured automatically; the old `showAntigravity` setting is ignored.
 
@@ -343,8 +354,8 @@ Nothing is configured automatically; the old `showAntigravity` setting is ignore
    `shell.json`. Open **Usage**, or enable `bar.showQuota` in the top layout.
    `bar.quotaDisplay: "side-by-side"` shows a named track when there is room.
    **Unavailable** means no valid observation; **0% left** is a reported zero.
-   A sample becomes **Stale** after two minutes or at reset, whichever comes
-   first. It no longer contributes to the aggregate. Refresh does not run
+   A passive-only sample is omitted after two minutes or at reset, whichever comes
+   first. It no longer contributes to the aggregate. The Refresh button does not run
    Antigravity; a newer interactive status-line event is needed.
 
 The helper accepts at most 64 KiB on stdin. It writes only the remaining

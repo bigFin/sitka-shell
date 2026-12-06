@@ -59,6 +59,7 @@ Flickable {
             }
             Controls.Button {
                 id: refresh
+                visible: details.activeProviders
                 enabled: root.active && details.activeProviders && !AgentUsage.loading
                 text: AgentUsage.loading ? qsTr("Refreshing…") : qsTr("Refresh")
                 onClicked: AgentUsage.refresh()
@@ -76,25 +77,7 @@ Flickable {
                 }
             }
         }
-        StyledText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: AgentUsage.lastUpdatedMs > 0
-                ? qsTr("Updated %1 · refreshes every minute while this tab is open").arg(Qt.formatTime(new Date(AgentUsage.lastUpdatedMs), Locale.ShortFormat))
-                : qsTr("Waiting for provider data · refreshes while this tab is open")
-            visible: details.activeProviders
-            Accessible.name: text
-            color: Colours.palette.m3onSurfaceVariant
-            font.pointSize: Config.appearance.font.size.small
-        }
         QuotaDetails { id: details; Layout.fillWidth: true }
-        StyledText {
-            Layout.fillWidth: true
-            visible: !!details.settings.showAntigravityStatusLine
-            text: qsTr("Antigravity updates only from an interactive status line.")
-            wrapMode: Text.Wrap
-            color: Colours.palette.m3onSurfaceVariant
-        }
         Repeater {
             model: ["codex", "claude"]
             delegate: StyledText {

@@ -13,19 +13,11 @@ Column {
     spacing: Config.appearance.spacing.normal
     readonly property var settings: Config.services.agentUsage
     readonly property bool activeProviders: settings.showCodex || settings.showClaude
-    readonly property bool enabledProviders: activeProviders || !!settings.showAntigravityStatusLine
+    readonly property bool enabledProviders: activeProviders || Quota.antigravityEnabled(settings)
     readonly property var windows: Quota.windows(settings, AgentUsage.providers, AgentUsage.antigravityQuota)
     readonly property var groups: Reports.groups(windows, settings, AgentUsage)
     readonly property color lowText: Colours.light ? Colours.palette.m3onErrorContainer : Colours.quotaWarning
 
-    function observed(provider: string): string {
-        const stamp = AgentUsage[provider + "UpdatedMs"];
-        if (!(stamp > 0))
-            return "";
-        const date = new Date(stamp);
-        const today = date.toDateString() === Time.date.toDateString();
-        return qsTr("As of %1").arg(Qt.formatDateTime(date, today ? "hh:mm" : "d MMM hh:mm"));
-    }
     function amount(row: var): string {
         return Quota.balance(row.quota.usedPercent);
     }
@@ -86,24 +78,14 @@ Column {
                 color: Colours.instrumentTop ? Qt.alpha(Colours.palette.m3outlineVariant, 0.5) : Colours.palette.m3outlineVariant
                 Accessible.ignored: true
             }
-            GridLayout {
+            StyledText {
                 Layout.fillWidth: true
-                columns: root.width < 280 ? 1 : 2
-                rowSpacing: 0
-                StyledText {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    wrapMode: Text.Wrap
-                    text: group.modelData.name
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Heading
-                    Accessible.name: text
-                }
-                Caption {
-                    Layout.alignment: Qt.AlignRight
-                    text: [root.observed(group.modelData.provider), AgentUsage[group.modelData.provider + "Loading"] ? qsTr("Refreshing…") : ""].filter(Boolean).join(" · ")
-                    visible: text.length > 0
-                }
+                Layout.minimumWidth: 0
+                wrapMode: Text.Wrap
+                text: group.modelData.name
+                font.weight: Font.DemiBold
+                Accessible.role: Accessible.Heading
+                Accessible.name: text
             }
             Repeater {
                 model: group.modelData.rows
@@ -111,13 +93,12 @@ Column {
                     id: row
                     required property var modelData
                     readonly property bool current: Quota.current(modelData, AgentUsage, Time)
-                    readonly property bool stale: !current && Number.isFinite(modelData.quota?.usedPercent)
-                    readonly property string value: current ? root.amount(modelData) : stale ? qsTr("Stale") : root.pending(modelData) ? qsTr("Loading…") : qsTr("Unavailable")
-                    readonly property string note: stale ? qsTr("Last: %1").arg(root.amount(modelData)) : current ? root.reset(modelData, false) : ""
+                    readonly property string value: current ? root.amount(modelData) : root.pending(modelData) && !AgentUsage[modelData.provider + "Error"] ? qsTr("Loading…") : qsTr("Unavailable")
+                    readonly property string note: current ? root.reset(modelData, false) : ""
                     Layout.fillWidth: true
                     spacing: 0
                     Accessible.role: Accessible.StaticText
-                    Accessible.name: [group.modelData.name, Reports.period(modelData), value, stale ? note : current ? root.reset(modelData, true) : "", root.observed(modelData.provider), root.pending(modelData) ? qsTr("Refreshing…") : ""].filter(Boolean).join(", ")
+                    Accessible.name: [group.modelData.name, Reports.period(modelData), value, current ? root.reset(modelData, true) : ""].filter(Boolean).join(", ")
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 7

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const bin = name => process.env.PATH.split(':').map(p=>join(p,name)).find(existsSync);
 const src = process.env.SITKA_TEST_SHELL_DIR || fileURLToPath(new URL('../', import.meta.url));
 const helper = process.env.STATUSLINE_HELPER || join(src,'scripts/sitka-antigravity-statusline');
-test('native Usage and bar follow the passive file without acquiring a provider', {
+for (const poll of [false, true]) test(poll ? 'Usage and bar share one local Antigravity poll' : 'native Usage and bar follow the passive file without acquiring a provider', {
     skip: !(bin('quickshell') && process.env.QML_IMPORT_PATH) && 'requires nix develop',
 }, t => {
     const dir = mkdtempSync(join(tmpdir(),'ag-ui-'));
@@ -25,8 +25,11 @@ test('native Usage and bar follow the passive file without acquiring a provider'
     symlinkSync(helper,join(dir,'scripts/sitka-antigravity-statusline'));
     symlinkSync(bin('python3'),join(dir,'bin/python3'));
     for (const name of ['agy','codex','claude','timeout','curl','sqlite3']) writeFileSync(join(dir,'bin',name),`#!${process.execPath}\nrequire('node:fs').appendFileSync(process.env.TRACE, '${name}\\n');process.exit(1);`,{mode:0o700});
+    if (poll) writeFileSync(join(dir,'bin/agy'),`#!${process.execPath}
+require('node:fs').appendFileSync(process.env.TRACE, process.argv.slice(2).join(' ')+'\\n');
+console.log(JSON.stringify({status:'SUCCESS',num_turns:0,usage:{total_tokens:0},command:{name:'usage',data:{groups:[{buckets:[{id:'gemini-weekly',window:'weekly',remaining_fraction:.37,reset_time:new Date(Date.now()+86400000).toISOString()}]}]}}}));`);
     writeFileSync(join(dir,'.local/state/sitka/wallpaper/path.txt'),'');
-    writeFileSync(join(dir,'.config/sitka/shell.json'),JSON.stringify({general:{theme:'SunGraphite'},bar:{quotaDisplay:'side-by-side'},services:{agentUsage:{showCodex:false,showClaude:false,showAntigravityStatusLine:true}}}));
+    writeFileSync(join(dir,'.config/sitka/shell.json'),JSON.stringify({general:{theme:'SunGraphite'},bar:{quotaDisplay:'side-by-side'},services:{agentUsage:{showCodex:false,showClaude:false,showAntigravityStatusLine:!poll,pollAntigravity:poll}}}));
     writeFileSync(join(dir,'publish.cjs'),`
 const now = Date.now();
 if (process.argv[2] === 'age') {
@@ -47,7 +50,7 @@ if (process.argv[2] === 'age') {
         DBUS_SESSION_BUS_ADDRESS:'unix:path='+dir+'/no-bus',DBUS_SYSTEM_BUS_ADDRESS:'unix:path='+dir+'/no-bus',SITKA_WALLPAPERS_DIR:join(dir,'walls'),
     }});
     const log=r.stdout+r.stderr;
-    assert.ifError(r.error); assert.equal(r.status,0,log); assert.equal(readFileSync(trace,'utf8'),'');
-    assert.doesNotMatch(log,/PRIVATE_FIXTURE|TypeError|ReferenceError|Binding loop|Unable to assign/); assert.match(log,/PASSIVE_OK/,log);
+    assert.ifError(r.error); assert.equal(r.status,0,log); assert.equal(readFileSync(trace,'utf8'),poll ? '-p /usage --output-format json\n' : '',log);
+    assert.doesNotMatch(log,/PRIVATE_FIXTURE|TypeError|ReferenceError|Binding loop|Unable to assign/); assert.match(log,poll ? /POLL_OK/ : /PASSIVE_OK/,log);
     t.diagnostic(log.split('\n').filter(l=>l.includes('qml: PASSIVE')).join('\n'));
 });

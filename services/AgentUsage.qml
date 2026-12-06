@@ -49,12 +49,38 @@ Singleton {
     readonly property bool claudeWanted: Config.services.agentUsage.showClaude && (activeViewCount > 0 || claudeViewCount > 0)
     readonly property bool pollingActive: codexWanted || claudeWanted
 
-    // Separate from the polled provider model: a cached file is not a current balance.
-    readonly property var antigravityQuota: passiveReader.item?.quota ?? null
+    // The CLI poll and the optional status-line hook publish the same local sample.
+    readonly property var antigravityQuota: sampleReader.item?.quota ?? null
     readonly property double antigravityUpdatedMs: antigravityQuota?.observedMs ?? 0
+    readonly property bool antigravityPollEnabled: Config.services.agentUsage.pollAntigravity
+    // One scheduler for all local views. The helper enforces the cooldown even
+    // if a view is reopened or another shell instance is already polling.
+    readonly property bool antigravityWanted: antigravityPollEnabled && activeViewCount > 0
+    onAntigravityWantedChanged: {
+        if (!antigravityWanted) pollWake.stop();
+        else if (!poll.running) pollWake.schedule(250 + Math.floor(Math.random() * 5000));
+    }
+    Timer {
+        id: pollWake
+        function schedule(ms: int): void { interval = ms; restart(); }
+        onTriggered: { poll.nextMs = 1200000; poll.running = true; }
+    }
+    Process {
+        id: poll
+        property int nextMs: 1200000
+        command: [Quickshell.shellDir + "/scripts/sitka-antigravity-statusline", "--poll-once"]
+        stdout: SplitParser {
+            onRead: line => {
+                const ms = Number(line);
+                if (Number.isInteger(ms) && ms > 0)
+                    poll.nextMs = Math.max(1000, Math.min(1200000, ms));
+            }
+        }
+        onExited: if (root.antigravityWanted) pollWake.schedule(nextMs)
+    }
     Loader {
-        id: passiveReader
-        active: Config.services.agentUsage.showAntigravityStatusLine && root.activeViewCount > 0
+        id: sampleReader
+        active: (root.antigravityPollEnabled || Config.services.agentUsage.showAntigravityStatusLine) && root.activeViewCount > 0
         sourceComponent: Process {
             id: reader
             property var quota: null

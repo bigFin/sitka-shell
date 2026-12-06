@@ -19,7 +19,7 @@ OptionalBarKey {
     description: tracks.item?.description ?? mark.description
     readonly property bool separate: Config.bar.quotaDisplay === "side-by-side"
     readonly property var settings: Config.services.agentUsage
-    readonly property int total: Number(settings.showCodex) + Number(settings.showClaude) + Number(!!settings.showAntigravityStatusLine)
+    readonly property int total: Number(settings.showCodex) + Number(settings.showClaude) + Number(Quota.antigravityEnabled(settings))
     readonly property int pair: Math.min(2, total)
     readonly property var weeklyInputs: separate ? Quota.windows(settings, AgentUsage.providers, AgentUsage.antigravityQuota) : []
     readonly property var reports: separate ? Reports.reportRows(weeklyInputs, settings, AgentUsage) : []
@@ -29,7 +29,7 @@ OptionalBarKey {
         function add(provider, title, matches) { list.push({provider, title, row:matches.length === 1 ? matches[0] : null}); }
         if (settings.showCodex) add("codex", qsTr("Codex weekly"), weeklyInputs.filter(r => r.title === qsTr("Codex weekly")));
         if (settings.showClaude) add("claude", qsTr("Claude weekly"), weeklyInputs.filter(r => r.provider === "claude" && r.weekly));
-        if (settings.showAntigravityStatusLine) add("antigravity", Quota.geminiTitle(), weeklyInputs.filter(r => r.provider === "antigravity"));
+        if (Quota.antigravityEnabled(settings)) add("antigravity", Quota.geminiTitle(), weeklyInputs.filter(r => r.provider === "antigravity"));
         return list;
     }
     function hidden(n: int): int {

@@ -30,5 +30,6 @@ JsonObject {
         property bool showAdditionalCodexLimits: false
         property bool showClaude: false
         property bool showAntigravityStatusLine: false
+        property bool pollAntigravity: false
     }
 }

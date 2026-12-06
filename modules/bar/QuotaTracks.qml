@@ -24,7 +24,7 @@ Item {
         const row = s.row;
         if (row && Quota.current(row, AgentUsage, Time)) return {left:100-row.quota.usedPercent, text:Quota.balance(row.quota.usedPercent)};
         const provider = s.provider;
-        return {left:-1, text:Number.isFinite(row?.quota?.usedPercent) ? qsTr("Stale") : AgentUsage[provider+"Loading"] && !AgentUsage[provider+"Error"] ? qsTr("Loading") : qsTr("Unavailable")};
+        return {left:-1, text:AgentUsage[provider+"Loading"] && !AgentUsage[provider+"Error"] ? qsTr("Loading") : qsTr("Unavailable")};
     }
     readonly property string description: [qsTr("Usage limits"), ...slots.map(s => s.title + ": " + reading(s).text), hiddenCount ? qsTr("%1 more in details").arg(hiddenCount) : ""].filter(Boolean).join(" · ")
     readonly property string resetDetails: slots.map(s => {

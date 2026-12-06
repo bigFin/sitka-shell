@@ -34,14 +34,18 @@ ShellRoot {
             if (Config.services.agentUsage.showCodex || AgentUsage.pollingActive || AgentUsage.loading) return;
             const name = key.Accessible.name, report = fixture.row(usage);
             const state = (value) => name.includes(fixture.title + ": " + value) && report.includes(", Weekly, " + value);
+            if (Config.services.agentUsage.pollAntigravity) {
+                if (state("37% left") && !/fresh|stale|as of/i.test(report)) { console.log("POLL_OK"); Qt.quit(); }
+                return;
+            }
             if (fixture.phase === 0 && state("Unavailable")) { console.log("PASSIVE missing"); fixture.publish("0.37"); }
             else if (fixture.phase === 1 && state("37% left") && report.includes("Resets ")) { console.log("PASSIVE fresh 37 + reset"); fixture.publish("0"); }
             else if (fixture.phase === 2 && state("0% left")) { console.log("PASSIVE zero"); }
-            else if (fixture.phase === 3 && state("Stale") && report.includes("Last: 0% left")) { console.log("PASSIVE expired without write"); Config.bar.quotaDisplay = "aggregate"; }
-            else if (fixture.phase === 4 && name.includes("stale") && !name.includes("%")) { console.log("PASSIVE aggregate excludes stale"); fixture.publish("1"); }
+            else if (fixture.phase === 3 && state("Unavailable") && !report.includes("%")) { console.log("PASSIVE expired without write"); Config.bar.quotaDisplay = "aggregate"; }
+            else if (fixture.phase === 4 && name.includes("unavailable") && !name.includes("%")) { console.log("PASSIVE aggregate excludes expired"); fixture.publish("1"); }
             else if (fixture.phase === 5 && state("100% left")) { console.log("PASSIVE recovered"); fixture.publish("age"); }
             else if (fixture.phase === 6 && state("61% left")) { console.log("PASSIVE near age limit"); }
-            else if (fixture.phase === 7 && name.includes("stale") && !name.includes("%") && report.includes("Last: 61% left")) { console.log("PASSIVE aged out before reset"); fixture.viewsOpen = false; }
+            else if (fixture.phase === 7 && name.includes("unavailable") && !name.includes("%") && report.includes("Unavailable")) { console.log("PASSIVE aged out before reset"); fixture.viewsOpen = false; }
             else if (fixture.phase === 8 && AgentUsage.activeViewCount === 0 && !AgentUsage.antigravityQuota) { console.log("PASSIVE last view released"); fixture.publish("0.84"); }
             else if (fixture.phase === 9 && !writer.running && !AgentUsage.antigravityQuota) { fixture.viewsOpen = true; }
             else if (fixture.phase === 10 && state("84% left")) { console.log("PASSIVE reopened from current file"); Config.services.agentUsage.showAntigravityStatusLine = false; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -IS
-"""Publish Gemini weekly from status-line stdin, or watch only that local sample."""
+"""Publish or watch the private Gemini weekly sample; --poll-once checks if due."""
 import datetime
 import json
 import os
@@ -11,6 +11,10 @@ import time
 NAME = 'sitka-antigravity-weekly.json'
 MAX_INPUT = 65536
 MAX_SAMPLE = 256
+MIN_DELAY = 15 * 60_000
+MAX_DELAY = 20 * 60_000
+POLL_TIMEOUT = 10
+LOCK = 'sitka-antigravity-poll.lock'
 FIELDS = {'remaining_fraction', 'reset_ms', 'observed_ms'}
 INVALID = (ValueError, TypeError, KeyError, OverflowError, RecursionError)
 READ_ERRORS = (OSError,) + INVALID
@@ -20,8 +24,7 @@ def fraction(value):
     return type(value) in (int, float) and 0 <= value <= 1
 
 
-def project(raw):
-    bucket = json.loads(raw)['quota']['gemini-weekly']
+def project(bucket):
     if not isinstance(bucket, dict) or bucket.get('disabled', False) is not False:
         raise ValueError
     left, reset = bucket['remaining_fraction'], bucket['reset_time']
@@ -40,7 +43,7 @@ def publish(directory):
     try:
         if len(raw) > MAX_INPUT:
             raise ValueError
-        sample = project(raw)
+        sample = project(json.loads(raw)['quota']['gemini-weekly'])
     except INVALID:
         # A missing/invalid bucket is unavailable, not zero or a renewed old sample.
         try:
@@ -48,6 +51,10 @@ def publish(directory):
         except FileNotFoundError:
             pass
         return
+    write_sample(directory, sample)
+
+
+def write_sample(directory, sample):
     tmp = '.sitka-status-' + os.urandom(12).hex()
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
     try:
@@ -84,6 +91,105 @@ def read_sample(directory):
     except READ_ERRORS:
         pass
     return None
+
+
+def request_usage():
+    import select
+    import signal
+    import subprocess
+    proc = subprocess.Popen(['agy', '-p', '/usage', '--output-format', 'json'],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, start_new_session=True)
+    deadline = time.monotonic() + POLL_TIMEOUT
+    raw = bytearray()
+    try:
+        while len(raw) <= MAX_INPUT:
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([proc.stdout], [], [], left)[0]:
+                raise TimeoutError
+            chunk = os.read(proc.stdout.fileno(), min(8192, MAX_INPUT + 1 - len(raw)))
+            if not chunk:
+                if proc.wait(timeout=max(0, deadline - time.monotonic())) != 0:
+                    raise ValueError
+                return json.loads(raw)
+            raw.extend(chunk)
+        raise ValueError
+    except subprocess.TimeoutExpired as e:
+        raise TimeoutError from e
+    finally:
+        if proc.returncode is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+        proc.stdout.close()
+
+
+def poll_sample(result):
+    turns = result['num_turns']
+    if result['status'] != 'SUCCESS' or type(turns) is not int or turns != 0:
+        raise ValueError
+    groups = result['command']['data']['groups']
+    if not isinstance(groups, list):
+        raise ValueError
+    matches = []
+    for group in groups:
+        buckets = group['buckets']
+        if not isinstance(buckets, list):
+            raise ValueError
+        for bucket in buckets:
+            if bucket['id'] == 'gemini-weekly':
+                matches.append(bucket)
+    if len(matches) != 1 or matches[0]['window'] != 'weekly':
+        raise ValueError
+    return project(matches[0])
+
+
+def boot_ms():
+    return time.clock_gettime_ns(time.CLOCK_BOOTTIME) // 1_000_000
+
+
+def poll_once(directory):
+    import fcntl
+    import secrets
+    fd = os.open(LOCK, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
+                 0o600, dir_fd=directory)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_nlink != 1 or info.st_mode & 0o077):
+            return MAX_DELAY
+        # Keep the inode stable across restarts. A single fixed-width write
+        # reserves the interval before agy can run, even if this helper dies.
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raw = os.pread(fd, 32, 0)
+            return max(1, min(MAX_DELAY, int(raw) - boot_ms())) if raw else MAX_DELAY
+        raw = os.pread(fd, 32, 0)
+        cooldown = max(0, int(raw) - boot_ms()) if raw else 0
+        sample = read_sample(directory)
+        now = time.time_ns() // 1_000_000
+        fresh = 0
+        if sample and sample['reset_ms'] > now:
+            fresh = min(sample['reset_ms'] - now, sample['observed_ms'] + MIN_DELAY - now)
+        if max(fresh, cooldown) > 0:
+            return min(MAX_DELAY, max(fresh, cooldown))
+        due = boot_ms() + MIN_DELAY + secrets.randbelow(MAX_DELAY - MIN_DELAY + 1)
+        record = f'{due:020d}'.encode('ascii')
+        if os.pwrite(fd, record, 0) != len(record):
+            return MAX_DELAY
+        try:
+            result = poll_sample(request_usage())
+            # Prefer a passive observation that arrived during the request.
+            if sample == read_sample(directory):
+                write_sample(directory, result)
+        except READ_ERRORS:
+            pass
+        return max(1, due - boot_ms())
+    finally:
+        os.close(fd)
 
 
 def watch(directory):
@@ -137,7 +243,9 @@ def main():
         info = os.fstat(directory)
         if info.st_uid != os.getuid() or info.st_mode & 0o077:
             return
-        if sys.argv[1:] == ['--watch']:
+        if sys.argv[1:] == ['--poll-once']:
+            return poll_once(directory)
+        elif sys.argv[1:] == ['--watch']:
             watch(directory)
         elif not sys.argv[1:]:
             publish(directory)
@@ -146,7 +254,10 @@ def main():
 
 
 if __name__ == '__main__':
+    delay = None
     try:
-        main()
-    except OSError:
+        delay = main()
+    except READ_ERRORS:
         pass  # A status line must never expose the payload or disrupt the terminal.
+    if sys.argv[1:] == ['--poll-once']:
+        print(delay or MAX_DELAY)

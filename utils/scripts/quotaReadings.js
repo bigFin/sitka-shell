@@ -7,6 +7,7 @@ function bankWidth(n, reset, gutter) {
 
 // Keep missing default weeks as explicit rows, even when model limits exist.
 function geminiTitle() { return qsTr("Antigravity · Gemini weekly"); }
+function antigravityEnabled(settings) { return !!(settings.pollAntigravity || settings.showAntigravityStatusLine); }
 function windows(settings, providers, antigravityQuota) {
     const rows = [];
     if (settings.showCodex) {
@@ -18,7 +19,7 @@ function windows(settings, providers, antigravityQuota) {
     }
     if (settings.showClaude)
         rows.push({ title: qsTr("Claude weekly"), provider: "claude", weekly: true, quota: providers.find(q => q.provider === "claude") });
-    if (settings.showAntigravityStatusLine)
+    if (antigravityEnabled(settings))
         rows.push({title: geminiTitle(), provider: "antigravity", weekly: true, quota: antigravityQuota});
     return rows;
 }
@@ -26,11 +27,13 @@ function windows(settings, providers, antigravityQuota) {
 function current(row, service, clock) {
     if (!Number.isFinite(row.quota?.usedPercent) || service[row.provider + "Error"]) return false;
     const stamp = service[row.provider + "UpdatedMs"];
-    // Reuse the bar's wall clock. No provider lease or timer; allow an ordinary
-    // in-flight refresh, but never carry a reading past two intervals or reset.
+    // Reuse the bar's clock. Allow one missed poll, but never carry the
+    // previous window's balance across its reset.
     const now = clock.date.getTime();
+    const maxAge = row.provider === "antigravity" && service.antigravityPollEnabled
+        ? 45 * 60000 : 2 * service.refreshIntervalMs;
     // SystemClock has second precision; a just-arrived sample can be subsecond ahead.
-    return stamp > 0 && stamp - now < 1000 && now < stamp + 2 * service.refreshIntervalMs
+    return stamp > 0 && stamp - now < 1000 && now < stamp + maxAge
         && (!row.quota.resetsAt || now < row.quota.resetsAt);
 }
 
@@ -67,15 +70,13 @@ function resetToken(q, observedMs, minuteMs) {
 function summary(windows, service, clock) {
     let lowest = null;
     const unknown = [];
-    const stale = [];
     const checking = [];
     for (const row of windows) {
         if (!row.weekly) continue;
         if (!current(row, service, clock)) {
             const loading = service[row.provider + "Loading"];
             const error = service[row.provider + "Error"];
-            if (row.provider === "antigravity" && row.quota) stale.push(row.title);
-            else if (loading && !error) checking.push(row.title);
+            if (loading && !error) checking.push(row.title);
             else unknown.push(row.title);
         } else if (!lowest || row.quota.usedPercent > lowest.quota.usedPercent) lowest = row;
     }
@@ -83,7 +84,6 @@ function summary(windows, service, clock) {
     const parts = [qsTr("Usage limits")];
     if (lowest) parts.push(qsTr("%1: %2").arg(lowest.title).arg(balance(lowest.quota.usedPercent)));
     if (unknown.length) parts.push(qsTr("%1 unavailable").arg(unknown.join(", ")));
-    if (stale.length) parts.push(qsTr("%1 stale").arg(stale.join(", ")));
     if (checking.length) parts.push(qsTr("Checking %1…").arg(checking.join(", ")));
-    return { lowest, left, incomplete: !!lowest && (unknown.length > 0 || checking.length > 0 || stale.length > 0), description: parts.join(" · ") };
+    return { lowest, left, incomplete: !!lowest && (unknown.length > 0 || checking.length > 0), description: parts.join(" · ") };
 }

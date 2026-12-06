@@ -74,7 +74,7 @@ ShellRoot {
                 check(labels().filter(s => s.startsWith("Resets ")).length === 2, "invented reset"); geometry(loader.item);
                 rows(["Codex, Weekly, 0% left", "Codex · Model limit, Window not reported, <1% left", "Claude, Weekly, 100% left"]);
                 check(labels(loader.item).includes("Plan · Codex: PRIVATE_PLAN"), "missing HUD plan information");
-                check(find(loader.item, i => i.Accessible.name.startsWith("Claude, Weekly, 100% left, Resets Fri 9am, As of ")), "missing accessible reading");
+                check(find(loader.item, i => i.Accessible.name === "Claude, Weekly, 100% left, Resets Fri 9am"), "missing accessible reading");
                 check(find(loader.item, i => i.Accessible.name.includes(new Date(week.resetsAt).toLocaleString(Qt.locale(), Locale.ShortFormat))), "missing exact reset");
                 console.log("CHECK: weekly and named limits; true zero, full and fractional remaining; both reset formats");
                 const path = Quickshell.env("QUOTA_TEST_CAPTURE");
@@ -100,10 +100,10 @@ ShellRoot {
                 check(Qt.colorEqual(details.lowText, Colours.sunGraphite.m3error), "Graphite warning changed on return");
                 shows(["0% left", "<1% left"], ["Low · 0% left"]);
                 AgentUsage.codexError = "PRIVATE_FAILURE"; AgentUsage.codexLoading = true; },
-        () => { shows(["Stale", "Last: 0% left", "100% left"], ["0% left", "<1% left"]);
-                rows(["Codex, Weekly, Stale, Last: 0% left", "Codex · Model limit, Window not reported, Stale, Last: <1% left",
+        () => { shows(["Unavailable", "100% left"], ["Stale", "Last: 0% left", "0% left", "<1% left"]);
+                rows(["Codex, Weekly, Unavailable", "Codex · Model limit, Window not reported, Unavailable",
                       "Claude, Weekly, 100% left, Resets Fri 9am"]);
-                check(rowNames()[0].endsWith(", Refreshing…") && !rowNames()[0].includes("Resets"), "stale week advertised a reset or lost retry status");
+                check(!rowNames()[0].includes("Resets"), "unavailable week advertised a reset");
                 check(labels(loader.item).includes("Codex: PRIVATE_FAILURE"), "missing HUD diagnostic");
                 console.log("CHECK: failed cached read stays stale on retry; Claude independent");
                 AgentUsage.codexLoading = false; AgentUsage.codexError = ""; AgentUsage.providers = [modelLimit, claude]; },

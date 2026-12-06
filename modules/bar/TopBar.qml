@@ -28,7 +28,7 @@ StyledRect {
     property real menuAnchor: 0
     readonly property bool trayAvailable: trayItems.length > 0
     readonly property real trayAnchor: menuItem ? menuAnchor : keys.x + trayKey.x
-    readonly property bool quotaRequested: Config.dashboard.enabled && Config.bar.showQuota && (Config.services.agentUsage.showCodex || Config.services.agentUsage.showClaude || !!Config.services.agentUsage.showAntigravityStatusLine)
+    readonly property bool quotaRequested: Config.dashboard.enabled && Config.bar.showQuota && (Config.services.agentUsage.showCodex || Config.services.agentUsage.showClaude || Quota.antigravityEnabled(Config.services.agentUsage))
     readonly property bool quotaAvailable: quotaKey.visible
 
     readonly property bool audioAvailable: audioKey.active

@@ -327,7 +327,7 @@ Variants {
 
                     const savedOpen = Visibilities.getBarOpen(scope.modelData.name);
                     if (savedOpen !== null)
-                        bar = savedOpen;
+                        visibilities.bar = savedOpen;
 
                     panels.dashboard.restorePin();
                 }
@@ -337,7 +337,7 @@ Variants {
                 }
 
                 onBarChanged: {
-                    Visibilities.setBarOpen(scope.modelData.name, bar);
+                    Visibilities.setBarOpen(scope.modelData.name, visibilities.bar);
                 }
             }
         }

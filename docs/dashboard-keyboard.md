@@ -43,8 +43,28 @@ Media position updates and procedural/image decorations pause when their pane is
 inactive, then resume without unloading the persistent pane. This does not stop
 all media/audio services or establish whole-shell CPU/GPU savings.
 
-Focus acquisition and dismissal still need checking on the live compositor.
-Suggested manual check: open by shortcut, expand with Space/Enter, select a tab,
-then press Escape. Change active windows and verify passive flashes do not
-interrupt typing. On two monitors, explicitly open a drawer on each in turn and
-verify keyboard input follows the most recent explicit request.
+## Compositor regression check
+
+With Python 3, `sway` and `swaymsg` (tested on Sway 1.12 / wlroots 0.20.2),
+`grim`, and `wtype` on `PATH`, run:
+
+```sh
+nix develop -c python3 tests/dashboard-outputs.py --evidence /tmp/sitka-dashboard-outputs
+```
+
+Choose a new evidence directory each time. The test starts its own headless
+Sway, app windows, and Sitka drawers with a private home and Wayland socket.
+It supplies Niri-shaped focus events to Sitka on that test compositor; Sway
+itself delivers the keys and clicks. The test runs both left/right output
+orders and checks which output actually paints the passive peek, whether the
+app keeps its keyboard, and whether Space/Return, pin, Escape, outside clicks,
+and the dashboard X reach the intended surface. It checks cross-output focus
+handoff, saved bar and dashboard pin state across output disable/enable, map
+sizes after each cycle, and placement after a virtual power off/on.
+
+This does not replace testing native Niri with two physical outputs, USB-C or
+HDMI unplug/replug, or hardware DPMS. For that check, change the active app on
+each output and verify the passive peek does not interrupt typing. Open a
+drawer on each output in turn and verify input follows the latest request.
+Pin a dashboard, disconnect and reconnect its output, and check that the pin
+returns to that output without taking keyboard focus.

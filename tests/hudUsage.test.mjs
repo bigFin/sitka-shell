@@ -16,7 +16,7 @@ test('HUD Usage pane: filtered windows, read states, bounded geometry and visibl
     for (const name of ['config', 'components', 'utils']) cpSync(repo(name), join(dir, name), { recursive: true });
     for (const sub of ['run', 'walls', 'bin', 'services', 'modules/dashboard', '.config/sitka', '.local/state/sitka/wallpaper'])
         mkdirSync(join(dir, sub), { recursive: true, mode: 0o700 });
-    for (const name of ['Colours', 'Time', 'Wallpapers', 'M3Palette', 'SunGraphitePalette', 'SunWorkstationPalette', 'CeramicGlazePalette', 'LichenSlatePalette', 'IrisInkPalette', 'OsakaJadePalette'])
+    for (const name of ['Colours', 'Time', 'Wallpapers', 'M3Palette', 'SunGraphitePalette', 'SunWorkstationPalette', 'CeramicGlazePalette', 'LichenSlatePalette', 'IrisInkPalette', 'OsakaJadePalette', 'RoseVellumPalette'])
         copyFileSync(repo(`services/${name}.qml`), join(dir, `services/${name}.qml`));
     writeFileSync(join(dir, '.config/sitka/shell.json'), JSON.stringify({ general: { theme: 'SunGraphite' }, services: { agentUsage: { showAntigravity: true } } }));
     writeFileSync(join(dir, '.local/state/sitka/wallpaper/path.txt'), '');

@@ -1,0 +1,100 @@
+import QtQuick
+
+// Warm tracing paper, carbon ink, and dusty rose for selected edges and washes.
+M3Palette {
+    m3primary_paletteKeyColor: m3primary
+    m3secondary_paletteKeyColor: m3secondary
+    m3tertiary_paletteKeyColor: m3tertiary
+    m3neutral_paletteKeyColor: m3outline
+    m3neutral_variant_paletteKeyColor: m3outlineVariant
+
+    m3background: m3surface
+    m3onBackground: m3onSurface
+    m3surface: "#f7f0de"
+    m3surfaceDim: "#e6dac7"
+    m3surfaceBright: "#fff9eb"
+    m3surfaceContainerLowest: "#fffaef"
+    m3surfaceContainerLow: "#f4ecd9"
+    m3surfaceContainer: "#eee4d1"
+    m3surfaceContainerHigh: "#e9ddcb"
+    m3surfaceContainerHighest: "#e0d1c1"
+    m3onSurface: "#25211f"
+    m3surfaceVariant: "#e5d8c8"
+    m3onSurfaceVariant: "#534640"
+    m3inverseSurface: "#302927"
+    m3inverseOnSurface: m3surfaceBright
+    m3outline: "#574941"
+    m3outlineVariant: "#a79689"
+    m3shadow: "#29221f"
+    m3scrim: m3shadow
+    m3surfaceTint: "#a56576"
+
+    m3primary: m3onSurface
+    m3onPrimary: m3surfaceBright
+    m3primaryContainer: "#e7cdd0"
+    m3onPrimaryContainer: m3onSurface
+    m3inversePrimary: "#eac1c9"
+    m3secondary: "#63474d"
+    m3onSecondary: m3surfaceBright
+    m3secondaryContainer: "#e5d6cc"
+    m3onSecondaryContainer: m3onSurface
+    m3tertiary: "#4e5948"
+    m3onTertiary: m3surfaceBright
+    m3tertiaryContainer: "#d9dfcc"
+    m3onTertiaryContainer: "#2a3428"
+    m3error: "#862b29"
+    m3onError: m3surfaceBright
+    m3errorContainer: "#f1d1c7"
+    m3onErrorContainer: "#672725"
+
+    m3primaryFixed: m3primaryContainer
+    m3primaryFixedDim: "#dab9bf"
+    m3onPrimaryFixed: m3onPrimaryContainer
+    m3onPrimaryFixedVariant: m3secondary
+    m3secondaryFixed: m3secondaryContainer
+    m3secondaryFixedDim: "#d5beb0"
+    m3onSecondaryFixed: m3onSecondaryContainer
+    m3onSecondaryFixedVariant: m3onSurfaceVariant
+    m3tertiaryFixed: m3tertiaryContainer
+    m3tertiaryFixedDim: "#c5cfb9"
+    m3onTertiaryFixed: m3onTertiaryContainer
+    m3onTertiaryFixedVariant: m3tertiary
+
+    success: "#2d523b"
+    warning: "#654014"
+    info: "#204d60"
+    error: m3error
+    archBlue: info
+
+    rosewater: "#87564f"
+    flamingo: "#8d4a50"
+    pink: "#824859"
+    mauve: "#684c71"
+    red: m3error
+    maroon: "#793c42"
+    peach: "#874929"
+    yellow: warning
+    green: success
+    teal: "#2e5752"
+    sky: info
+    sapphire: "#2c5062"
+    blue: "#3c4d76"
+    lavender: "#5e5075"
+
+    term0: m3onSurface
+    term1: red
+    term2: green
+    term3: yellow
+    term4: blue
+    term5: mauve
+    term6: teal
+    term7: m3surfaceDim
+    term8: m3outline
+    term9: maroon
+    term10: "#3f6145"
+    term11: "#805222"
+    term12: info
+    term13: pink
+    term14: "#38625e"
+    term15: m3surfaceBright
+}

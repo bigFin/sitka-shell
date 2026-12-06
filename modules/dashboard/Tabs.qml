@@ -76,6 +76,7 @@ Item {
         clip: true
 
         StyledRect {
+            visible: !Colours.roseVellumActive || !Colours.sunTopDrawer
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
@@ -112,6 +113,7 @@ Item {
 
         required property string iconName
         readonly property bool current: TabBar.tabBar.currentItem === this
+        readonly property bool inkSelected: current && Colours.roseVellumActive && Colours.sunTopDrawer
         // Retain a stacked legend rather than eliding a tab at small widths.
         readonly property real legendWidth: icon.width + Config.appearance.spacing.small + label.width
         readonly property bool inlineLegend: Colours.sunTopDrawer && root.nonAnimWidth / bar.count >= legendWidth + 2 * padding
@@ -186,6 +188,23 @@ Item {
                 }
             }
 
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 1
+                anchors.rightMargin: 1
+                anchors.verticalCenter: parent.verticalCenter
+                height: parent.height + Config.dashboard.sizes.tabIndicatorSpacing * 2 - 2
+                visible: tab.inkSelected
+                color: Colours.palette.m3primary
+
+                Rectangle {
+                    anchors.left: parent.left
+                    width: 3; height: parent.height
+                    color: Colours.keyRim
+                }
+            }
+
             ClippingRectangle {
                 id: stateWrapper
 
@@ -202,7 +221,7 @@ Item {
 
                     anchors.fill: parent
 
-                    color: tab.current ? Colours.interactionInk : Colours.palette.m3onSurface
+                    color: tab.inkSelected ? Colours.palette.m3onPrimary : tab.current ? Colours.interactionInk : Colours.palette.m3onSurface
                     // Keyboard focus has its own ink outline; don't wash out
                     // the small legends by adding a second focus fill.
                     enableFillets: !Colours.sunTopDrawer && Config.appearance.enableFilletEffects
@@ -233,7 +252,7 @@ Item {
                     anchors.margins: 2
                     visible: Colours.sunTopDrawer && tab.visualFocus
                     color: "transparent"
-                    border.color: Colours.jade ? Colours.interactionInk : Colours.palette.m3onSurface
+                    border.color: tab.inkSelected ? Colours.palette.m3onPrimary : Colours.jade ? Colours.interactionInk : Colours.palette.m3onSurface
                     border.width: 2
                 }
             }
@@ -247,7 +266,7 @@ Item {
                 anchors.bottomMargin: tab.inlineLegend ? Math.round((mouse.height - height) / 2) : 0
 
                 text: tab.iconName
-                color: tab.current ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
+                color: tab.inkSelected ? Colours.palette.m3onPrimary : tab.current ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
                 fill: tab.current ? 1 : 0
                 font.pointSize: Colours.sunTopDrawer ? Config.appearance.font.size.normal : Config.appearance.font.size.large
 
@@ -270,7 +289,7 @@ Item {
                 font.bold: Colours.sunTopDrawer && tab.current
                 // Spend the signal ink on the symbol and underline. The legend
                 // stays readable even over the brightest hovered graphite grain.
-                color: tab.current ? (Colours.sunTopDrawer ? Colours.palette.m3onSurface : Colours.interactionInk) : Colours.palette.m3onSurfaceVariant
+                color: tab.inkSelected ? Colours.palette.m3onPrimary : tab.current ? (Colours.sunTopDrawer ? Colours.palette.m3onSurface : Colours.interactionInk) : Colours.palette.m3onSurfaceVariant
             }
         }
     }

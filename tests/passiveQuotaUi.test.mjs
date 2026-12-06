@@ -18,7 +18,7 @@ test('native Usage and bar follow the passive file without acquiring a provider'
         mkdirSync(join(dir,sub),{recursive:true,mode:0o700});
     // Keep immutable package directories in place (including their permissions).
     for (const sub of ['config','components','utils']) symlinkSync(join(src,sub),join(dir,sub),'dir');
-    for (const name of ['Colours','Time','Wallpapers','M3Palette','SunGraphitePalette','SunWorkstationPalette','CeramicGlazePalette','LichenSlatePalette','IrisInkPalette','OsakaJadePalette','AgentUsage'])
+    for (const name of ['Colours','Time','Wallpapers','M3Palette','SunGraphitePalette','SunWorkstationPalette','CeramicGlazePalette','LichenSlatePalette','IrisInkPalette','OsakaJadePalette','RoseVellumPalette','AgentUsage'])
         copyFileSync(join(src,'services',name+'.qml'),join(dir,'services',name+'.qml'));
     for (const name of ['bar/TopBarKey','bar/OptionalBarKey','bar/QuotaKey','bar/QuotaKeyMark','bar/QuotaTracks','dashboard/CodingUsage','dashboard/QuotaDetails'])
         copyFileSync(join(src,'modules',name+'.qml'),join(dir,'modules',name+'.qml'));

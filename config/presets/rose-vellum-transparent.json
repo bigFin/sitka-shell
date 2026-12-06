@@ -1,0 +1,8 @@
+{
+  "general": { "theme": "RoseVellum" },
+  "bar": { "layout": "top" },
+  "appearance": {
+    "transparency": { "mode": "transparent", "base": 0.98, "layers": 0.90, "scrim": 0.42 },
+    "dithering": { "enabled": true, "intensity": 0.08, "pixelSize": 1 }
+  }
+}

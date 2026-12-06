@@ -12,22 +12,23 @@ import "../utils/scripts/shellParse.js" as ShellParse
 Singleton {
     id: root
 
-    readonly property bool light: themeName === "SunWorkstation" || currentLight
+    readonly property bool light: themeName === "SunWorkstation" || currentLight || roseVellumActive
     property bool currentLight
     readonly property bool jade: themeName === "OsakaJade"
-    readonly property bool instrumentTop: Config.bar.layout === "top" && (jade || themeName === "IrisInk")
-    readonly property color instrumentLip: jade ? palette.m3secondary : "#8c7aaa"
+    readonly property bool roseVellumActive: themeName === "RoseVellum"
+    readonly property bool instrumentTop: Config.bar.layout === "top" && (jade || roseVellumActive || themeName === "IrisInk")
+    readonly property color instrumentLip: jade ? palette.m3secondary : roseVellumActive ? palette.m3outline : "#8c7aaa"
     readonly property color jadeInteraction: "#D5BB84"
     readonly property color interactionInk: jade ? jadeInteraction : palette.m3primary
-    readonly property color keyEnamel: jade ? jadeInteraction : "#baa0e0"
-    readonly property color keyRim: jade ? palette.m3onSurface : "#f2e4ff"
+    readonly property color keyEnamel: jade ? jadeInteraction : roseVellumActive ? palette.m3primary : "#baa0e0"
+    readonly property color keyRim: jade ? palette.m3onSurface : roseVellumActive ? palette.m3surfaceTint : "#f2e4ff"
     readonly property M3Palette graphiteColourway: themeName === "LichenSlate" ? lichenSlate : themeName === "IrisInk" ? irisInk : themeName === "OsakaJade" ? osakaJade : null
     readonly property bool graphite: themeName === "SunGraphite" || !!graphiteColourway
-    readonly property bool sunMaterial: themeName === "SunWorkstation" || graphite
+    readonly property bool sunMaterial: themeName === "SunWorkstation" || graphite || roseVellumActive
     readonly property bool sunTopDrawer: Config.bar.layout === "top" && sunMaterial
-    readonly property M3Palette palette: themeName === "SunWorkstation" ? sunWorkstation : graphiteColourway ? graphiteColourway : graphite ? sunGraphite : themeName === "Observatory" ? observatory : current
+    readonly property M3Palette palette: themeName === "SunWorkstation" ? sunWorkstation : roseVellumActive ? roseVellum : graphiteColourway ? graphiteColourway : graphite ? sunGraphite : themeName === "Observatory" ? observatory : current
     // Low remaining quota is an advisory, not a failed refresh. Preserve legacy inks.
-    readonly property color quotaWarning: jade ? "#FF8B48" : graphiteColourway ? palette.warning : palette.m3error
+    readonly property color quotaWarning: jade ? "#FF8B48" : (roseVellumActive || graphiteColourway) ? palette.warning : palette.m3error
     readonly property color launcherSecondaryText: sunMaterial ? palette.m3onSurfaceVariant : palette.m3outline
     readonly property M3TPalette tPalette: M3TPalette {}
     readonly property M3Palette current: M3Palette {}
@@ -42,6 +43,7 @@ Singleton {
     readonly property M3Palette lichenSlate: LichenSlatePalette {}
     readonly property M3Palette irisInk: IrisInkPalette {}
     readonly property M3Palette osakaJade: OsakaJadePalette {}
+    readonly property M3Palette roseVellum: RoseVellumPalette {}
     readonly property Transparency transparency: Transparency {}
     property real wallLuminance
 
@@ -71,8 +73,8 @@ Singleton {
         if (!transparency.enabled)
             return c;
 
-        // Keep named Osaka inks rather than auto-brightening their RGB on glass.
-        if (jade) return Qt.alpha(c, layer === 0 ? transparency.base : transparency.layers);
+        // Keep the glass and paper tints instead of shifting their RGB with the wallpaper.
+        if (jade || roseVellumActive) return Qt.alpha(c, layer === 0 ? transparency.base : transparency.layers);
         return layer === 0 ? Qt.alpha(c, transparency.base) : alterColour(c, transparency.layers, layer ?? 1);
     }
 
@@ -83,7 +85,7 @@ Singleton {
     }
 
     property string themeOverride: ""
-    readonly property list<string> knownThemes: ["EverforestDark", "EverforestLight", "RosePine", "HighTest", "Observatory", "SunWorkstation", "SunGraphite", "LichenSlate", "IrisInk", "OsakaJade"]
+    readonly property list<string> knownThemes: ["EverforestDark", "EverforestLight", "RosePine", "HighTest", "Observatory", "SunWorkstation", "SunGraphite", "LichenSlate", "IrisInk", "OsakaJade", "RoseVellum"]
     // Dropping the preview owner reveals the latest config/IPC override, not a stale snapshot.
     property QtObject previewOwner: null
     readonly property string sessionTheme: themeOverride || Config.general.theme || "EverforestDark"

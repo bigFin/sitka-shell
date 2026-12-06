@@ -12,7 +12,9 @@ Field Notes is selected.
 
 ![Launcher search for “field” with Field Notes selected between Field Atlas and Field Recorder](docs/images/osaka-jade-launcher.webp)
 
-Wallpaper in both screenshots: [*Foggy forest hillside*](https://commons.wikimedia.org/wiki/File:Foggy_forest_hillside.jpg)
+Prefer a light finish? See [Rose Vellum in Themes and transparency](#themes-and-transparency).
+
+Wallpaper in all three screenshots: [*Foggy forest hillside*](https://commons.wikimedia.org/wiki/File:Foggy_forest_hillside.jpg)
 by Mar Mkrtchyan, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Features
@@ -196,8 +198,20 @@ Useful environment overrides:
 
 Built-in themes are `EverforestDark`, `EverforestLight`, `RosePine`, `HighTest`,
 `Observatory`, `SunWorkstation`, `SunGraphite`, `LichenSlate`, `IrisInk`, and
-`OsakaJade`. [Observatory](docs/observatory.md)
+the two transparent finishes, `OsakaJade` and `RoseVellum`. [Observatory](docs/observatory.md)
 pairs warm instrument colors with an original static orbital-chart wallpaper.
+
+**A light and dark pair:** [Rose Vellum Transparent](config/presets/rose-vellum-transparent.json)
+uses warm paper, near-black ink, and dusty rose for selection. [Osaka Jade
+Transparent](config/presets/osaka-jade-transparent.json) uses green-black glass.
+
+![Rose Vellum’s translucent paper top bar and open Usage drawer, with segmented Codex and Claude sample balances over the same forest](docs/images/rose-vellum-usage.webp)
+
+With either preset in place, open **Quick Settings**, select the current theme
+name, and preview the other finish. **Keep for session** switches the palette
+without changing your wallpaper, bar layout, or saved default; **Cancel**
+restores the previous finish. To keep a choice across restarts, set
+`general.theme` in your `shell.json`.
 
 The Sun workstation presets share opaque beveled drawers, ordered dither, and short
 directional shadows. Choose a finish:

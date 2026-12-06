@@ -14,8 +14,8 @@ test('only the Sun presets opt into opaque ordered texture', () => {
     }
     for (const file of readdirSync(new URL('../config/presets/', import.meta.url))) {
         const preset = JSON.parse(read(`config/presets/${file}`));
-        if (file === 'osaka-jade-transparent.json') {
-            assert.equal(preset.general.theme, 'OsakaJade');
+        if (['osaka-jade-transparent.json', 'rose-vellum-transparent.json'].includes(file)) {
+            assert.equal(preset.general.theme, file.startsWith('rose-') ? 'RoseVellum' : 'OsakaJade');
             assert.equal(preset.appearance.transparency.mode, 'transparent');
             assert.ok(preset.appearance.transparency.base < 1 && preset.appearance.dithering.enabled);
         } else if (!(file in sunPresets)) assert.ok(!preset.appearance?.dithering?.enabled, file);
@@ -57,11 +57,11 @@ test('attached drawer material does not leak to the sidebar or sibling finishes'
     assert.ok(expr);
     const source = read('services/Colours.qml');
     const role = name => source.match(new RegExp(`readonly property (?:bool|M3Palette) ${name}: (.+)`))[1];
-    const attached = new Function('Config', 'themeName', `const lichenSlate = {}, irisInk = {}, osakaJade = {}; const graphiteColourway = ${role('graphiteColourway')}; const graphite = ${role('graphite')}; const sunMaterial = ${role('sunMaterial')}; return ${expr}`);
+    const attached = new Function('Config', 'themeName', `const lichenSlate = {}, irisInk = {}, osakaJade = {}; const graphiteColourway = ${role('graphiteColourway')}; const graphite = ${role('graphite')}; const roseVellumActive = ${role('roseVellumActive')}; const sunMaterial = ${role('sunMaterial')}; return ${expr}`);
     for (const file of readdirSync(new URL('../config/presets/', import.meta.url))) {
         const theme = JSON.parse(read(`config/presets/${file}`)).general?.theme;
         for (const layout of ['top', 'sidebar']) {
-            assert.equal(attached({bar: {layout}}, theme), layout === 'top' && ['SunGraphite', 'SunWorkstation', 'LichenSlate', 'IrisInk', 'OsakaJade'].includes(theme), `${file}: ${layout}`);
+            assert.equal(attached({bar: {layout}}, theme), layout === 'top' && ['SunGraphite', 'SunWorkstation', 'LichenSlate', 'IrisInk', 'OsakaJade', 'RoseVellum'].includes(theme), `${file}: ${layout}`);
         }
     }
 });

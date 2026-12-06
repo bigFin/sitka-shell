@@ -12,7 +12,7 @@ Item {
     readonly property bool buttressesVisible: wrapper.buttressSize >= buttressMinVisible
     readonly property real shoulderSize: wrapper.passiveTopFlash ? mainRect.filletSize * wrapper.flashProgress : (buttressesVisible ? mainRect.filletSize : 0)
     readonly property alias dockOverhang: mainRect.dockOverhang
-    readonly property bool glassFlash: Colours.jade && wrapper.passiveTopFlash && Colours.transparency.enabled
+    readonly property bool glassFlash: (Colours.jade || Colours.roseVellumActive) && wrapper.passiveTopFlash && Colours.transparency.enabled
     readonly property real flashCut: mainRect.enableFillets && mainRect.filletStyle >= 0 ? mainRect.effectiveFilletSize : 0
     
     // Proxy properties for animation/layout
@@ -31,7 +31,7 @@ Item {
         dockAtTop: true
         // Matte readout bed. Preserve the passive app flash and its shoulders.
         readonly property bool instrumentBed: Colours.sunTopDrawer && !root.wrapper.passiveTopFlash
-        enableFillets: Config.appearance.enableFilletEffects && !(Colours.jade && instrumentBed)
+        enableFillets: Config.appearance.enableFilletEffects && !((Colours.jade || Colours.roseVellumActive) && instrumentBed)
         dithered: !instrumentBed
         raisedTrim: !instrumentBed
         showLip: !(Colours.jade && root.wrapper.passiveTopFlash)
@@ -48,6 +48,14 @@ Item {
             width: parent.width
             height: 1
             color: Colours.instrumentTop ? Colours.instrumentLip : Colours.palette.m3outline
+            Rectangle {
+                visible: Colours.roseVellumActive
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                width: Math.min(48, parent.width)
+                height: 3
+                color: Colours.keyRim
+            }
         }
     }
     

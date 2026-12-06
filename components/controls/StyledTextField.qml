@@ -20,8 +20,16 @@ TextField {
 
     background: null
 
-    Binding { target: root; property: "selectionColor"; when: Colours.jade; value: Colours.interactionInk }
-    Binding { target: root; property: "selectedTextColor"; when: Colours.jade; value: Colours.palette.m3onPrimary }
+    Binding {
+        target: root; property: "selectionColor"
+        when: Colours.jade || Colours.roseVellumActive
+        value: Colours.roseVellumActive ? Colours.palette.m3primaryContainer : Colours.interactionInk
+    }
+    Binding {
+        target: root; property: "selectedTextColor"
+        when: Colours.jade || Colours.roseVellumActive
+        value: Colours.roseVellumActive ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onPrimary
+    }
 
     cursorDelegate: StyledRect {
         id: cursor

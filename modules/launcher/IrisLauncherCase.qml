@@ -9,6 +9,7 @@ Item {
     required property real bridge
     required property real relief
     readonly property real cut: Math.min(12, width / 2, height / 2)
+    readonly property bool hollowCast: Colours.jade || Colours.roseVellumActive
     Accessible.ignored: true
 
     Shape {
@@ -23,12 +24,12 @@ Item {
             PathLine { x: -2; y: plate.height + plate.bridge }
             PathLine { x: -2; y: -3 }
             // An opaque plate hides the cast beneath it. Hollow that footprint
-            // for jade glass so its case transmits the same light as the bar.
+            // for glass and vellum so the case transmits the same light as the bar.
             PathMove { x: 0; y: 0 }
-            PathLine { x: Colours.jade ? plate.width - plate.cut : 0; y: 0 }
-            PathLine { x: Colours.jade ? plate.width : 0; y: Colours.jade ? plate.cut : 0 }
-            PathLine { x: Colours.jade ? plate.width : 0; y: Colours.jade ? plate.height + plate.bridge : 0 }
-            PathLine { x: 0; y: Colours.jade ? plate.height + plate.bridge : 0 }
+            PathLine { x: plate.hollowCast ? plate.width - plate.cut : 0; y: 0 }
+            PathLine { x: plate.hollowCast ? plate.width : 0; y: plate.hollowCast ? plate.cut : 0 }
+            PathLine { x: plate.hollowCast ? plate.width : 0; y: plate.hollowCast ? plate.height + plate.bridge : 0 }
+            PathLine { x: 0; y: plate.hollowCast ? plate.height + plate.bridge : 0 }
             PathLine { x: 0; y: 0 }
         }
         ShapePath {

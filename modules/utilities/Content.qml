@@ -23,7 +23,7 @@ StyledRect {
     radius: instrument ? 0 : Config.appearance.rounding.large
     enableFillets: !instrument && Config.appearance.enableFilletEffects
     dithered: !instrument
-    color: instrument ? (Colours.jade ? Colours.tPalette.m3surface : Colours.palette.m3surface) : Colours.tPalette.m3surfaceContainer
+    color: instrument ? ((Colours.jade || Colours.roseVellumActive) ? Colours.tPalette.m3surface : Colours.palette.m3surface) : Colours.tPalette.m3surfaceContainer
 
     GridLayout {
         id: content
@@ -68,7 +68,7 @@ StyledRect {
             Dashboard.IrisMeterDeck {
                 visible: root.instrument
                 x: 2; y: 3; width: parent.width; height: parent.height
-                faceInk: Colours.jade ? Qt.alpha(Colours.palette.m3shadow, 0.65) : "#17151d"; lipInk: faceInk
+                faceInk: Colours.roseVellumActive ? Qt.alpha(Colours.palette.m3shadow, 0.20) : Colours.jade ? Qt.alpha(Colours.palette.m3shadow, 0.65) : "#17151d"; lipInk: faceInk
             }
             Dashboard.IrisMeterDeck { visible: root.instrument; anchors.fill: parent }
             Widgets.VolumeMixer {

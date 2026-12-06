@@ -6,7 +6,7 @@ import QtQuick.Shapes
 Shape {
     id: deck
     readonly property real cut: Math.min(14, width / 2, height / 2)
-    property color faceInk: Colours.jade ? Colours.palette.m3surfaceContainerLow : "#191620"
+    property color faceInk: (Colours.jade || Colours.roseVellumActive) ? Colours.palette.m3surfaceContainerLow : "#191620"
     property color lipInk: Colours.instrumentLip
     Accessible.ignored: true
     ShapePath {

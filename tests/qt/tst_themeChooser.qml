@@ -42,6 +42,15 @@ TestCase {
             tryVerify(currentVisible);
         } finally { testCase.height = 300; Colours.knownThemes = saved; }
     }
+    function test_vellumPreviewFromJade() {
+        Colours.themeOverride = "OsakaJade";
+        const chooser = createTemporaryObject(page, testCase);
+        keyClick(Qt.Key_Down); keyClick(Qt.Key_Return);
+        compare(Colours.themeName, "RoseVellum");
+        compare(Colours.themeOverride, "OsakaJade");
+        keyClick(Qt.Key_Escape);
+        compare(Colours.themeName, "OsakaJade");
+    }
     function test_discardOnDestruction() {
         const chooser = page.createObject(testCase);
         keyClick(Qt.Key_Down); keyClick(Qt.Key_Return);

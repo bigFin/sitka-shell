@@ -6,6 +6,7 @@ internal SunGraphitePalette SunGraphitePalette.qml
 internal LichenSlatePalette LichenSlatePalette.qml
 internal IrisInkPalette IrisInkPalette.qml
 internal OsakaJadePalette OsakaJadePalette.qml
+internal RoseVellumPalette RoseVellumPalette.qml
 singleton Audio Audio.qml
 singleton ActiveWindowModel ActiveWindowModel.qml
 singleton AgentUsage AgentUsage.qml

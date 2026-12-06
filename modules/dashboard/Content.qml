@@ -36,7 +36,7 @@ Item {
     // Mirror the bar's relief at the contact edge. Grain ends with the
     // selector rail: the instruments below are printed on a quiet face.
     StyledRect {
-        visible: Colours.sunTopDrawer && root.expanded && !Colours.jade
+        visible: Colours.sunTopDrawer && root.expanded && !Colours.jade && !Colours.roseVellumActive
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right

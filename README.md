@@ -3,7 +3,7 @@
 Sitka Shell is a Niri-first desktop shell built with
 [Quickshell](https://github.com/quickshell/quickshell).
 
-![Osaka Jade’s top bar and Usage dashboard over a foggy forest, showing weekly and five-hour balances](docs/images/osaka-jade-usage.webp)
+![Osaka Jade’s dark translucent top bar and Usage drawer over a misty conifer forest, showing sample Codex and Claude balances](docs/images/osaka-jade-usage.webp)
 
 The [Osaka Jade Transparent preset](config/presets/osaka-jade-transparent.json)
 puts the bar at the top. The Usage dashboard above shows sample readings, not a
@@ -13,9 +13,6 @@ Field Notes is selected.
 ![Launcher search for “field” with Field Notes selected between Field Atlas and Field Recorder](docs/images/osaka-jade-launcher.webp)
 
 Prefer a light finish? See [Rose Vellum in Themes and transparency](#themes-and-transparency).
-
-Wallpaper in all three screenshots: [*Foggy forest hillside*](https://commons.wikimedia.org/wiki/File:Foggy_forest_hillside.jpg)
-by Mar Mkrtchyan, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Features
 

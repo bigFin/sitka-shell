@@ -50,6 +50,13 @@ CustomMouseArea {
         return y > root.height - Config.border.thickness - panel.height - Config.border.rounding && withinPanelWidth(panel, x, y);
     }
 
+    function inUtilities(x: real, y: real): bool {
+        const panel = panels.utilities;
+        if (panels.utilitiesTop)
+            return panel.height > 0 && withinPanelWidth(panel, x, y) && withinPanelHeight(panel, x, y);
+        return inBottomPanel(panel, x, y);
+    }
+
     function onWheel(event: WheelEvent): void {
         if (!bar.topLayout && event.x < bar.implicitWidth) {
             bar.handleWheel(event.y, event.angleDelta);
@@ -172,7 +179,7 @@ CustomMouseArea {
         // Let an explicit theme preview stay open while inspecting the desktop.
         // Ordinary Utilities retains its hover dismissal.
         if (visibilities.utilities && !panels.utilities.choosing) {
-            if (inBottomPanel(panels.utilities, x, y))
+            if (inUtilities(x, y))
                 utilitiesShortcutActive = false;
             else if (!utilitiesShortcutActive)
                 visibilities.utilities = false;
@@ -216,7 +223,7 @@ CustomMouseArea {
         function onUtilitiesChanged() {
             if (root.visibilities.utilities) {
                 // Utilities became visible, immediately check if this should be shortcut mode
-                const inUtilitiesArea = root.inBottomPanel(root.panels.utilities, root.mouseX, root.mouseY);
+                const inUtilitiesArea = root.inUtilities(root.mouseX, root.mouseY);
                 if (!inUtilitiesArea) {
                     root.utilitiesShortcutActive = true;
                 }

@@ -68,6 +68,7 @@ Item {
 
     Utilities.Background {
         wrapper: root.panels.utilities
+        visible: !root.panels.utilitiesTop
         x: root.width
         y: root.height
         width: wrapper.width

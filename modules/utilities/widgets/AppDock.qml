@@ -142,11 +142,21 @@ ColumnLayout {
         required property string appId
         property bool isRunning: false
         property int windowCount: 0
+        objectName: "quickSettingsApp:" + appId
 
         signal clicked()
 
         implicitWidth: 44
         implicitHeight: 44
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: root.findEntryById(appId)?.name || appId
+        Accessible.onPressAction: clicked()
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) clicked(); }
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
+        border.width: activeFocus ? 2 : 0
+        border.color: Colours.interactionInk
         radius: Config.appearance.rounding.normal
         color: isRunning
             ? Colours.palette.m3primaryContainer

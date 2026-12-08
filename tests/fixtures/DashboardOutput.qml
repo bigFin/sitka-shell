@@ -22,6 +22,15 @@ ShellRoot {
             controls(child, points);
     }
 
+    function named(item: Item, name: string): Item {
+        if (!item || item.objectName === name) return item;
+        for (const child of item.children) {
+            const found = named(child, name);
+            if (found) return found;
+        }
+        return null;
+    }
+
     IpcHandler {
         target: "fixture"
 
@@ -36,12 +45,24 @@ ShellRoot {
                 const surface = panel.Window.window;
                 if (surface) root.controls(surface.contentItem, points);
                 const pos = panel.mapToItem(null, 0, 0);
+                const key = root.named(surface?.contentItem ?? null, "settingsKey");
+                const settings = root.named(surface?.contentItem ?? null, "quickSettingsDrawer");
+                const brightness = root.named(settings, "quickSettingsBrightness");
+                const k = key?.mapToItem(null, key.width / 2, key.height / 2);
+                const s = settings?.mapToItem(null, settings.width, 0);
                 data.outputs[panel.screen.name] = {
                     flash: panel.isvisible, open: panel.visibilities.dashboard, expanded: panel.expanded,
                     pinned: panel.pinned, owner: panel.visibilities.keyboardOwner, height: panel.height,
                     settled: panel.expanded && Math.abs(panel.height - panel.children.find(child => child.item?.expanded)?.item.implicitHeight) < 1,
                     x: pos.x, y: pos.y, width: panel.width, points,
-                    barPinned: panel.visibilities.barPinned, barOpen: panel.visibilities.bar
+                    barPinned: panel.visibilities.barPinned, barOpen: panel.visibilities.bar,
+                    settingsOpen: panel.visibilities.utilities, settingsHeight: settings?.height ?? 0,
+                    settingsBrightnessVisible: brightness?.visible ?? false,
+                    settingsEntry: key?.visible && k ? [Math.round(k.x), Math.round(k.y)] : [],
+                    settingsEntryWidth: key?.visible ? key.width : 0,
+                    settingsEntryHeight: key?.visible ? key.height : 0,
+                    settingsRight: s?.x ?? 0, settingsTop: s?.y ?? 0,
+                    settingsEntryRight: k ? k.x + key.width / 2 : 0
                 };
             }
             return JSON.stringify(data);

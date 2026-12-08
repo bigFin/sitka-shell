@@ -2,8 +2,11 @@ module qs.modules.utilities.widgets
 
 AppDock 1.0 AppDock.qml
 BluetoothDevices 1.0 BluetoothDevices.qml
+BrightnessRail 1.0 BrightnessRail.qml
+FlatButton 1.0 FlatButton.qml
+LevelRail 1.0 LevelRail.qml
 PomodoroTimer 1.0 PomodoroTimer.qml
 QuickToggles 1.0 QuickToggles.qml
-TodoList 1.0 TodoList.qml
 VolumeMixer 1.0 VolumeMixer.qml
+VolumeRail 1.0 VolumeRail.qml
 WifiNetworks 1.0 WifiNetworks.qml

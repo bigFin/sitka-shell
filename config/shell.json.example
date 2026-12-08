@@ -3,7 +3,8 @@
         // "theme": "EverforestDark"
         // Available themes: "EverforestDark", "EverforestLight", "RosePine", "HighTest", "Observatory", "SunWorkstation", "SunGraphite"
         "theme": "EverforestDark",
-        // Disable just the bottom-right hotspot. The sidebar button and IPC still work.
+        // Disable the legacy bottom-right hotspot. When the top-bar Quick Settings
+        // button fits, its attached drawer replaces the hotspot. Sidebar and IPC still work.
         "utilitiesCorner": true
     },
     "border": {

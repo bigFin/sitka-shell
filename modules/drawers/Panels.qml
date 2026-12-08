@@ -21,6 +21,8 @@ Item {
     required property var inlineMenuItem
 
     required property real audioAnchor
+    required property real settingsAnchor
+    required property bool utilitiesTop
     required property bool dashboardHandleActive
 
     readonly property Osd.Wrapper osd: osd
@@ -30,7 +32,6 @@ Item {
     readonly property Dashboard.Wrapper dashboard: dashboard
     readonly property BarPopouts.Wrapper popouts: popouts
     readonly property Utilities.Wrapper utilities: utilities
-
     anchors.fill: parent
     anchors.margins: Config.border.thickness
     anchors.leftMargin: bar.implicitWidth
@@ -136,10 +137,12 @@ Item {
 
     Utilities.Wrapper {
         id: utilities
+        objectName: "quickSettingsDrawer"
 
         visibilities: root.visibilities
+        outputName: root.screen.name
 
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
+        x: root.utilitiesTop ? Math.max(0, Math.min(root.width - width, root.settingsAnchor - root.x - width)) : root.width - width
+        y: root.utilitiesTop ? 0 : root.height - height
     }
 }

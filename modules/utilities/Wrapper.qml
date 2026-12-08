@@ -1,27 +1,42 @@
 import qs.components
-import qs.services
 import "../../config"
 import Quickshell
 import QtQuick
 import QtQuick.Controls as Controls
 
-Item {
+FocusScope {
     id: root
 
     required property PersistentProperties visibilities
-    // Also keep the entry reachable from the corner/shortcut on short screens.
-    readonly property bool bounded: (Config.bar.layout === "top" && Config.bar.showQuickSettings) || content.implicitHeight > parent.height
-    property bool choosing: false
+    property string outputName: ""
+    readonly property bool choosing: content.choosingTheme
     readonly property bool ownsKeys: visibilities.keyboardOwner === "utilities"
-    onOwnsKeysChanged: if (!ownsKeys) choosing = false
-    focus: visibilities.keyboardOwner === "utilities"
+    readonly property Item focusedControl: Window.window?.activeFocusItem ?? null
+    onOwnsKeysChanged: if (!ownsKeys && content.choosingTheme) content.collapse()
+    onFocusedControlChanged: revealFocus()
+    focus: ownsKeys
     Keys.onEscapePressed: visibilities.utilities = false
     Keys.onTabPressed: event => {
-        if (activeFocus && !choosing) content.focusTheme();
+        if (focusedControl === root) content.focusStart();
         else event.accepted = false;
     }
 
+    function revealFocus(): void {
+        const control = focusedControl;
+        if (!ownsKeys || !control || !control.visible || viewport.height <= 0) return;
+        for (let item = control; item; item = item.parent) {
+            if (item !== content) continue;
+            const y = control.mapToItem(content, 0, 0).y;
+            if (y < viewport.contentY) viewport.contentY = Math.max(0, y);
+            else if (y + control.height > viewport.contentY + viewport.height)
+                viewport.contentY = Math.max(0, Math.min(viewport.contentHeight - viewport.height,
+                    y + control.height - viewport.height));
+            return;
+        }
+    }
+
     visible: height > 0
+    enabled: visibilities.utilities
     implicitHeight: 0
     implicitWidth: Math.min(parent.width, content.implicitWidth)
 
@@ -30,7 +45,7 @@ Item {
         when: root.visibilities.utilities
 
         PropertyChanges {
-            root.implicitHeight: root.choosing ? Math.min(root.parent.height, chooser.item?.implicitHeight ?? 0) : root.bounded ? Math.min(root.parent.height, content.implicitHeight) : content.implicitHeight
+            root.implicitHeight: Math.max(0, Math.min(root.parent.height, content.implicitHeight))
         }
     }
 
@@ -58,48 +73,44 @@ Item {
         }
     ]
 
-    // External contact cast; do not attenuate the translucent case underneath.
-    Rectangle {
-        visible: Colours.jade && Colours.instrumentTop && !root.choosing
-        x: -3; y: 2; width: 3; height: root.height
-        color: Qt.alpha(Colours.palette.m3shadow, 0.42)
+    Connections {
+        target: root.visibilities
+        function onUtilitiesChanged() {
+            if (!root.visibilities.utilities) {
+                content.collapse();
+                viewport.contentY = 0;
+            }
+        }
     }
+
+    InternalBacklight {
+        id: internalBacklight
+        outputName: root.outputName
+        active: root.visibilities.utilities
+    }
+
     Flickable {
         id: viewport
-        visible: root.bounded && !root.choosing
         anchors.fill: parent
-        clip: root.bounded
+        clip: true
+        contentWidth: width
         contentHeight: content.implicitHeight
-        interactive: root.bounded && contentHeight > height
+        interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
-        Controls.ScrollBar.vertical: Controls.ScrollBar {}
-    }
+        flickableDirection: Flickable.VerticalFlick
+        onHeightChanged: Qt.callLater(root.revealFocus)
+        onContentHeightChanged: Qt.callLater(root.revealFocus)
+        Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
 
-    Content {
-        id: content
-        parent: root.bounded ? viewport.contentItem : root
-        width: root.width
-        visible: !root.choosing
-        onThemesRequested: {
-            root.visibilities.setDrawer("utilities", true, "explicit");
-            root.choosing = true;
-        }
-        onAppActivated: {
-            // Leave the pointer panel open, but let the activated app receive keys.
-            if (root.visibilities.keyboardOwner === "utilities")
-                root.visibilities.keyboardDrawer = "";
-        }
-    }
-
-    Loader {
-        id: chooser
-        anchors.fill: parent
-        active: root.choosing
-        sourceComponent: ThemeChooser {
-            onFinished: {
-                root.choosing = false;
-                viewport.contentY = 0;
-                content.focusTheme();
+        Content {
+            id: content
+            backlight: internalBacklight
+            width: viewport.width
+            height: implicitHeight
+            onThemeOpened: root.visibilities.setDrawer("utilities", true, "explicit")
+            onAppActivated: {
+                // Leave the pointer panel open, but let the activated app receive keys.
+                if (root.ownsKeys) root.visibilities.keyboardDrawer = "";
             }
         }
     }

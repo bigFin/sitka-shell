@@ -136,7 +136,15 @@ not a bar timer, and disappears when no system battery is present. The clock
 and workspace buttons take priority; hidden readings do not request samples.
 
 Two optional keys use the space left after the readings. `bar.showQuickSettings`
-opens this screen’s Utilities drawer for WiFi, Bluetooth and the volume mixer.
+adds a gear to the right of the date and time. The drawer opens directly below
+it, and the legacy bottom-right hotspot is hidden while the gear fits.
+The volume rail sits above five rows that share one details area: Wi-Fi,
+Bluetooth, Output, Theme, and More.
+An internal laptop display gets a brightness rail when Sitka can confirm that
+its Linux backlight is readable and writable. The rail does not change external
+displays or the wallpaper.
+More holds the extra toggles, Pomodoro, and app dock.
+
 `bar.showTrayOverflow` shows **Tray** only when apps have registered items.
 Click an item for its default action (or menu for menu-only items), right-click
 for its menu, or middle-click for its secondary action. Escape dismisses the

@@ -3,6 +3,7 @@ module qs.modules.utilities
 Background 1.0 Background.qml
 Content 1.0 Content.qml
 CornerTrigger 1.0 CornerTrigger.qml
+internal InternalBacklight InternalBacklight.qml
 internal ThemeButton ThemeButton.qml
 internal ThemeChooser ThemeChooser.qml
 Wrapper 1.0 Wrapper.qml

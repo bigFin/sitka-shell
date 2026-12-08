@@ -112,7 +112,7 @@ class Desktop:
         assert proc.poll() is None, f'compositor stopped; see {self.logs}'
         return next((str(p) for p in (self.root / 'run').glob(pattern) if p.is_socket()), None)
 
-    def start(self, stack):
+    def start(self, stack, *, show_quick_settings=True):
         config = self.root / 'sway.conf'
         config.write_text('xwayland disable\nfocus_follows_mouse no\ndefault_border none\n' + ''.join(
             f'output {name} mode {WIDTH}x{HEIGHT} pos {i*WIDTH} 0\nworkspace {i+1} output {name}\n'
@@ -141,7 +141,10 @@ class Desktop:
             shutil.copytree(SOURCE / part, source / part)
         shutil.copyfile(FIXTURES / 'DashboardOutput.qml', source / 'shell.qml')
         (self.root / 'config/shell.json').write_text(json.dumps({
-            'bar': {'layout': 'top'}, 'screensaver': {'enabled': False}, 'background': {'enabled': False},
+            'general': {'utilitiesCorner': True},
+            'bar': {'layout': 'top', 'showQuickSettings': show_quick_settings},
+            'screensaver': {'enabled': False},
+            'background': {'enabled': False},
         }))
         # Do not try to connect to a real Niri session. Send synthetic Niri
         # JSON at the parser boundary after moving actual Sway focus.
@@ -190,9 +193,12 @@ class Desktop:
         state = self.state().get('outputs', {}).get(output, {})
         return state if all(state.get(k) == v for k, v in want.items()) else None
 
-    def click(self, output, point):
+    def move(self, output, point):
         x, y = point
         self.sway('seat', 'seat0', 'cursor', 'set', str(self.order.index(output)*WIDTH+x), str(y))
+
+    def click(self, output, point):
+        self.move(output, point)
         self.sway('seat', 'seat0', 'cursor', 'press', 'button1')
         self.sway('seat', 'seat0', 'cursor', 'release', 'button1')
 
@@ -233,6 +239,37 @@ def open_and_expand(d, output, key):
     wait(f'compact dashboard on {output}', lambda: d.panel(output, open=True, expanded=False, owner='dashboard'))
     d.key(key)
     wait(f'{key} expands on {output}', lambda: d.panel(output, open=True, expanded=True))
+
+
+def quick_settings(d, output, peer):
+    d.focus(output)
+    ready = wait('visible settings entry', lambda: (p := d.panel(output)) and p['settingsEntry'] and p)
+    assert ready['settingsEntryWidth'] == 28, ready
+    assert 0 < WIDTH - ready['settingsEntryRight'] <= 16, ready
+    clicks = d.sink(output)['clicks']
+    d.click(output, (WIDTH-5, HEIGHT-5))
+    wait('bottom-right click reaches the app', lambda: d.sink(output)['clicks'] == clicks + 1)
+    d.click(output, ready['settingsEntry'])
+    state = wait('settings under its invoking bar', lambda: (
+        (p := d.panel(output, settingsOpen=True, owner='utilities')) and p['settingsHeight'] > 100 and p))
+    assert 0 < state['settingsTop'] <= 60, state
+    assert state['settingsEntryHeight'] == state['settingsTop'], state
+    assert abs(state['settingsRight'] - state['settingsEntryRight']) <= 1, state
+    assert not state['settingsBrightnessVisible'], state
+    assert d.panel(peer, settingsOpen=False, owner=''), d.state()
+    d.key('Escape')
+    wait('Escape releases settings focus', lambda: d.panel(output, settingsOpen=False, owner=''))
+    keys = d.sink(output)['keys']
+    d.key('q')
+    wait('app receives key after settings', lambda: d.sink(output)['keys'] == keys + 'q')
+    d.click(output, ready['settingsEntry'])
+    state = wait('settings reopens', lambda: (p := d.panel(output, settingsOpen=True)) and p['settingsHeight'] > 100 and p)
+    d.move(output, (int(state['settingsRight'])-35, int(state['settingsTop'])+45))
+    clicks = d.sink(output)['clicks']
+    d.click(output, (WIDTH//2, HEIGHT-30))
+    wait('outside click reaches the app', lambda: d.sink(output)['clicks'] == clicks + 1)
+    wait('pointer exit dismisses settings', lambda: d.panel(output, settingsOpen=False, owner=''))
+    print(f'PASS {output}: settings attaches to its key, Escape releases input, corner and outside clicks reach app', flush=True)
 
 
 def handoff(d, a, b):
@@ -302,6 +339,9 @@ def exercise(d, stack):
     d.start(stack)
     wait('drawers mapped to their named Wayland outputs', d.layers_ready)
     a, b = d.order
+    # Start on the peer so the first focus check is also a real focus change.
+    d.focus(b)
+    wait('initial peer peek has settled', lambda: d.panel(b, flash=False, height=0))
     for own, peer in [(a, b), (b, a)]:
         wait('both drawers are fully retracted', lambda: all(d.panel(o, height=0) for o in OUTPUTS))
         bare = {o: d.peek_pixels(o) for o in OUTPUTS}
@@ -335,6 +375,46 @@ def exercise(d, stack):
         print(f'PASS {own}: peek, Space/Return, pin and click-through, X and Escape', flush=True)
     handoff(d, a, b)
     reconnect(d, a, b)
+    quick_settings(d, a, b)
+    quick_settings(d, b, a)
+
+
+def corner_settings(d, output, peer, width):
+    d.focus(output)
+    wait('no visible top-bar settings entry', lambda: not d.panel(output)['settingsEntry'])
+    point = (width - 8, HEIGHT - 8)
+    d.move(output, (width // 2, HEIGHT - 70))
+    d.move(output, point)
+    # The legacy target becomes clickable after its hover delay.
+    def open_corner():
+        d.click(output, point)
+        return d.panel(output, settingsOpen=True)
+    wait('legacy corner opens settings', open_corner)
+    state = wait('bottom-right settings placement', lambda:
+                 (p := d.panel(output, settingsOpen=True)) and p['settingsHeight'] > 100 and p)
+    assert not state['settingsEntry'], state
+    assert abs(state['settingsTop'] + state['settingsHeight'] - HEIGHT) <= 16, state
+    assert abs(state['settingsRight'] - width) <= 16, state
+    assert d.panel(peer, settingsOpen=False), d.state()
+    d.key('Escape')
+    wait('legacy corner drawer dismisses on Escape', lambda: d.panel(output, settingsOpen=False))
+    print(f'PASS {output}: legacy corner still opens and dismisses bottom-right settings', flush=True)
+
+
+def legacy_settings(d, stack):
+    d.start(stack, show_quick_settings=False)
+    for output, peer in (d.order, d.order[::-1]):
+        corner_settings(d, output, peer, WIDTH)
+
+
+def crowded_settings(d, stack):
+    d.start(stack)
+    output, peer = d.order
+    d.sway(f'output {output} mode --custom 180x{HEIGHT}')
+    wait('shortened output keeps peer’s settings key', lambda: d.panel(peer)['settingsEntry'])
+    corner_settings(d, output, peer, 180)
+    d.sway(f'output {output} mode --custom {WIDTH}x{HEIGHT}')
+    quick_settings(d, output, peer)
 
 
 def main():
@@ -346,14 +426,15 @@ def main():
     for tool in ('qs', 'sway', 'swaymsg', 'grim', 'wtype'):
         if not shutil.which(tool):
             parser.error(f'{tool} not on PATH')
-    for order in ('normal', 'reversed'):
+    for order, check in [('normal', exercise), ('reversed', exercise),
+                         ('legacy', legacy_settings), ('crowded', crowded_settings)]:
         out = logs / order
         out.mkdir()
         print(f'{order}: {out}', flush=True)
         with tempfile.TemporaryDirectory(prefix='sitka-wayland-') as tmp, ExitStack() as stack:
             desktop = Desktop(Path(tmp), out, order == 'reversed')
             try:
-                exercise(desktop, stack)
+                check(desktop, stack)
             except AssertionError:
                 if hasattr(desktop, 'shell'):
                     print('Last observer snapshot:', json.dumps(desktop.state()), flush=True)

@@ -208,6 +208,8 @@ Variants {
                             inlineMenuItem: topBarLoader.item?.menuItem ?? null
 
                             audioAnchor: topBarLoader.item?.audioAnchor ?? 0
+                            settingsAnchor: topBarLoader.item?.settingsAnchor ?? width
+                            utilitiesTop: topBarLoader.item?.settingsEntryVisible ?? false
                             dashboardHandleActive: topBarLoader.item?.dashboardHandleActive ?? false
 
                             screen: scope.modelData
@@ -350,7 +352,7 @@ Variants {
 
         // Bottom-right corner trigger for utilities panel
         LazyLoader {
-            active: Config.general.utilitiesCorner
+            active: Config.general.utilitiesCorner && !panels.utilitiesTop
             Utilities.CornerTrigger {
                 targetScreen: scope.modelData
                 visibilities: scope.visibilities

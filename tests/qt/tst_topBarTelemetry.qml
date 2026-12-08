@@ -58,7 +58,7 @@ TestCase {
             first.width = w;
             wait(20);
             compare(strip.width, 90);
-            const controls = [strip, key("settingsKey"), key("inline:Item 0"), key("trayKey"), label(first, "CPU —"), label(first, "MEM 75%*"), label(first, "12:00")].filter(Boolean);
+            const controls = [strip, key("inline:Item 0"), key("trayKey"), label(first, "CPU —"), label(first, "MEM 75%*"), label(first, "12:00"), key("settingsKey")].filter(Boolean);
             for (let i = 1; i < controls.length; i++) {
                 const a = controls[i-1], b = controls[i];
                 const right = a.mapToItem(first, a.width, 0).x, left = b.mapToItem(first, 0, 0).x;

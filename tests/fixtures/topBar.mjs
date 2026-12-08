@@ -24,6 +24,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
     for (const type of ['WeeklyDial', 'BatteryGauge', 'SpeakerMark']) write(`${type}.qml`, read(`modules/bar/${type}.qml`));
     write('BarConfig.qml', read('config/BarConfig.qml').replace('import Quickshell.Io', 'import QtQuick').replaceAll('JsonObject', 'QtObject'));
     write('StyledText.qml', 'import QtQuick\nText {}');
+    write('MaterialIcon.qml', 'import QtQuick\nText {}');
     write('IconImage.qml', 'import QtQuick\nImage { property int implicitSize; width:implicitSize; height:implicitSize }');
     write('StyledRect.qml', 'import QtQuick\nRectangle { property bool enableFillets; property bool dithered: true; property real ditherRelief }');
     const doubles = {
@@ -65,7 +66,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
         function addCodexView() { codexRefs++ }
         function removeCodexView() { codexRefs-- }`;
     write('qmldir', [
-        ...['TopBar', 'LoadReadings', 'TopBarKey', 'OptionalBarKey', 'QuickSettingsKey', 'InlineVolume', 'WeeklyDial', 'BatteryGauge', 'QuotaIcon', 'QuotaKey', 'QuotaKeyMark', 'QuotaTracks', 'SpeakerMark', 'BarConfig', 'StyledText', 'StyledRect', 'IconImage'].map(name => `${name} 1.0 ${name}.qml`),
+        ...['TopBar', 'LoadReadings', 'TopBarKey', 'OptionalBarKey', 'QuickSettingsKey', 'InlineVolume', 'WeeklyDial', 'BatteryGauge', 'QuotaIcon', 'QuotaKey', 'QuotaKeyMark', 'QuotaTracks', 'SpeakerMark', 'BarConfig', 'StyledText', 'MaterialIcon', 'StyledRect', 'IconImage'].map(name => `${name} 1.0 ${name}.qml`),
         ...Object.keys(doubles).map(name => `singleton ${name} 1.0 ${name}.qml`),
     ].join('\n'));
     for (const [name, body] of Object.entries(doubles)) write(name + '.qml', `pragma Singleton\nimport QtQuick\nQtObject { ${body} }`);

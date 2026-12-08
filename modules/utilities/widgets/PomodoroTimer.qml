@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import qs.components
-import qs.components.controls
 import qs.services
 import "../../../config"
 import Quickshell
@@ -10,6 +9,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    objectName: "quickSettingsPomodoro"
 
     spacing: Config.appearance.spacing.small
 
@@ -151,7 +151,7 @@ ColumnLayout {
                     width: parent.width * (1 - root.remainingSeconds / totalSeconds)
 
                     Behavior on width {
-                        NumberAnimation { duration: 200 }
+                        Anim { duration: Config.appearance.anim.durations.small }
                     }
                 }
             }
@@ -163,77 +163,31 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Config.appearance.spacing.small
 
-        // Play/Pause button
-        StyledRect {
+        FlatButton {
             Layout.fillWidth: true
-            implicitHeight: controlIcon.implicitHeight + Config.appearance.padding.normal * 2
-            radius: Config.appearance.rounding.normal
-            color: Colours.palette.m3primary
+            objectName: "quickSettingsPomodoroPlay"
+            glyph: root.isRunning ? "pause" : "play_arrow"
+            text: root.isRunning ? qsTr("Pause") : qsTr("Start")
+            onClicked: root.isRunning = !root.isRunning
+        }
 
-            MaterialIcon {
-                id: controlIcon
-                anchors.centerIn: parent
-                text: root.isRunning ? "pause" : "play_arrow"
-                color: Colours.palette.m3onPrimary
-                font.pointSize: Config.appearance.font.size.large
-            }
-
-            StateLayer {
-                radius: parent.radius
-                color: Colours.palette.m3onPrimary
-                function onClicked(): void {
-                    root.isRunning = !root.isRunning
-                }
+        FlatButton {
+            glyph: "restart_alt"
+            Accessible.name: qsTr("Reset Pomodoro")
+            onClicked: {
+                root.isRunning = false
+                root.isBreak = false
+                root.currentSession = 1
+                root.remainingSeconds = root.workMinutes * 60
             }
         }
 
-        // Reset button
-        StyledRect {
-            implicitWidth: implicitHeight
-            implicitHeight: resetIcon.implicitHeight + Config.appearance.padding.normal * 2
-            radius: Config.appearance.rounding.normal
-            color: Colours.tPalette.m3surfaceContainerHigh
-
-            MaterialIcon {
-                id: resetIcon
-                anchors.centerIn: parent
-                text: "restart_alt"
-                color: Colours.palette.m3onSurface
-                font.pointSize: Config.appearance.font.size.large
-            }
-
-            StateLayer {
-                radius: parent.radius
-                function onClicked(): void {
-                    root.isRunning = false
-                    root.isBreak = false
-                    root.currentSession = 1
-                    root.remainingSeconds = root.workMinutes * 60
-                }
-            }
-        }
-
-        // Skip button
-        StyledRect {
-            implicitWidth: implicitHeight
-            implicitHeight: skipIcon.implicitHeight + Config.appearance.padding.normal * 2
-            radius: Config.appearance.rounding.normal
-            color: Colours.tPalette.m3surfaceContainerHigh
-
-            MaterialIcon {
-                id: skipIcon
-                anchors.centerIn: parent
-                text: "skip_next"
-                color: Colours.palette.m3onSurface
-                font.pointSize: Config.appearance.font.size.large
-            }
-
-            StateLayer {
-                radius: parent.radius
-                function onClicked(): void {
-                    root.remainingSeconds = 0
-                    timer.triggered()
-                }
+        FlatButton {
+            glyph: "skip_next"
+            Accessible.name: qsTr("Skip Pomodoro interval")
+            onClicked: {
+                root.remainingSeconds = 0
+                timer.triggered()
             }
         }
     }

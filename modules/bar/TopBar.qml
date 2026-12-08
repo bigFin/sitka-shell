@@ -33,6 +33,8 @@ StyledRect {
 
     readonly property bool audioAvailable: audioKey.active
     readonly property real audioAnchor: keys.x + audioKey.x
+    readonly property bool settingsEntryVisible: settingsKey.visible
+    readonly property real settingsAnchor: settingsEntryVisible ? rightGroup.x + settingsKey.x + settingsKey.width : width
 
     function toggleTrayList(hiddenOnly: bool): void {
         if (!trayAvailable) return;
@@ -195,16 +197,16 @@ StyledRect {
             - (root.quotaRequested ? minimumQuota + spacing : 0)
         readonly property real room: roomBeforeAudio - (audioKey.active ? audioKey.width + spacing : 0)
         readonly property real trayMinimum: root.trayItems.length ? minimumStrip + spacing : 0
-        // Keep the existing label and pinned-gauge priorities. Only spend leftover room on the icon.
-        readonly property real fullSettingsBudget: settingsKey.full ? settingsKey.fullWidth + spacing : 0
+        readonly property int settingsCost: Config.bar.showQuickSettings ? targetSize + rightGroup.spacing : 0
+        readonly property int settingsReserve: room >= trayMinimum + settingsCost ? settingsCost : 0
         function fitSlots(space: real): int { return Math.max(0, Math.floor((space + spacing) / (targetSize + spacing))); }
         // Pinned gauges get their ordinary tray/Settings budget before the optional quota key.
-        readonly property int ordinarySlots: Math.min(root.trayItems.length, fitSlots(room - fullSettingsBudget))
-        readonly property real ordinaryWidth: Math.max(0, fullSettingsBudget + ordinarySlots * (targetSize + spacing) - spacing)
+        readonly property int ordinarySlots: Math.min(root.trayItems.length, fitSlots(room - settingsReserve))
+        readonly property real ordinaryWidth: Math.max(0, settingsReserve + ordinarySlots * (targetSize + spacing) - spacing)
         readonly property real afterGauges: room - (codex.visible ? codex.width + rightGroup.spacing : 0)
             - (claude.visible ? claude.width + rightGroup.spacing : 0)
         readonly property real afterQuota: afterGauges - (quotaKey.visible ? quotaKey.width + spacing : 0)
-        readonly property int slots: fitSlots(afterQuota - (settingsKey.visible ? settingsKey.width + spacing : 0))
+        readonly property int slots: fitSlots(afterQuota - (settingsKey.visible ? settingsCost : 0))
         readonly property int inlineCount: Math.min(root.trayItems.length, slots < root.trayItems.length ? Math.max(0, slots - 1) : slots)
 
 
@@ -225,34 +227,13 @@ StyledRect {
             compactWidth: keys.minimumQuota
             live: rightGroup.canShow
             // Grow only into spare space; expansion must never evict an existing key.
-            expansionRoom: keys.afterGauges
-                - (settingsKey.requested ? (settingsKey.full ? settingsKey.fullWidth : settingsKey.compactWidth) + keys.spacing : 0)
+            expansionRoom: keys.afterGauges - keys.settingsCost
                 - root.trayItems.length * (keys.targetSize + keys.spacing)
             selected: !!root.visibilities.usageSelected
             // Admit the compact button before reading any provider. Expanded forms
-            // already fit expansionRoom. An unpinned Settings caption reserves the
-            // minimum quota itself; pinned gauges keep their original priority.
+            // already fit expansionRoom; pinned gauges keep their original priority.
             visible: root.quotaRequested && keys.afterGauges >= keys.minimumQuota + keys.trayMinimum
-                + (rightGroup.pinnedWeekly ? keys.fullSettingsBudget : 0)
             onTriggered: root.visibilities.toggleUsage()
-        }
-        QuickSettingsKey {
-            id: settingsKey
-            requested: Config.bar.showQuickSettings
-            fullWidth: Math.ceil(metrics.advanceWidth(title)) + 16
-            // A Settings caption must not displace the compact quota control.
-            // Spend only the caption, not the Settings or tray targets. Restore
-            // the caption when it won't take a track or countdown back away.
-            readonly property real bankRoom: keys.room - root.trayItems.length * (keys.targetSize + keys.spacing) - keys.spacing
-            readonly property int pairBudget: bankRoom - compactWidth >= quotaKey.pairWithReset
-                ? quotaKey.pairWithReset : quotaKey.minBank
-            readonly property bool compactForTracks: root.quotaRequested && quotaKey.separate && !rightGroup.pinnedWeekly
-                && bankRoom - compactWidth >= pairBudget && bankRoom - fullWidth < pairBudget
-            fullRoom: compactForTracks ? 0 : keys.room - keys.trayMinimum - (root.quotaRequested && !rightGroup.pinnedWeekly ? keys.minimumQuota + keys.spacing : 0)
-            compactWidth: keys.targetSize
-            compactRoom: keys.afterQuota - keys.trayMinimum
-            selected: !!root.visibilities.utilities
-            onTriggered: root.visibilities.setDrawer("utilities", !selected, "explicit")
         }
         Repeater {
             model: root.trayItems.slice(0, keys.inlineCount)
@@ -329,7 +310,7 @@ StyledRect {
             : root.trayItems.length ? keys.minimumStrip + keys.spacing : 0
         readonly property real controlsReserve: trayBudget
             + (Config.bar.status.showAudio ? (root.width < 760 ? keys.minimumAudio : 100) + keys.spacing : 0)
-            + (Config.bar.showQuickSettings ? (root.quotaRequested || pinnedWeekly ? settingsKey.fullWidth : settingsKey.compactWidth) + keys.spacing : 0)
+            + keys.settingsCost
             + (root.quotaRequested ? keys.minimumQuota + keys.spacing : 0)
             + (Config.bar.telemetry.showCodexWeekly && Config.services.agentUsage.showCodex ? codex.minimum + spacing : 0)
             + (Config.bar.telemetry.showClaudeWeekly && Config.services.agentUsage.showClaude ? claude.minimum + spacing : 0)
@@ -411,6 +392,15 @@ StyledRect {
                 font.bold: true
                 color: Colours.palette.m3onSurface
             }
+        }
+        QuickSettingsKey {
+            id: settingsKey
+            requested: Config.bar.showQuickSettings
+            width: keys.targetSize
+            height: root.height
+            availableWidth: keys.afterQuota - keys.trayMinimum - rightGroup.spacing
+            selected: !!root.visibilities.utilities
+            onTriggered: root.visibilities.setDrawer("utilities", !selected, "explicit")
         }
     }
 

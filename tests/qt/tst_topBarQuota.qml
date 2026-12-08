@@ -79,7 +79,7 @@ TestCase {
         tryCompare(first.children.find(child => child.count === 3), "width", 90);
         Config.bar.showQuota = false;
     }
-    function test_settingsCaptionLeavesRoomForCompactQuota() {
+    function test_settingsGearLeavesRoomForCompactQuota() {
 
         const panel = createTemporaryObject(bar, testCase, {width: 1000});
         const settings = findChild(panel, "settingsKey"), quota = findChild(panel, "quotaKey");
@@ -87,13 +87,15 @@ TestCase {
             Config.bar.showQuickSettings = Config.bar.showQuota = true;
             Config.bar.showTrayOverflow = true;
             SystemTray.items.values = ["one", "two", "three", "four"].map(title => ({title}));
-            const keys = settings.parent;
+            const keys = quota.parent;
             let checked = false;
             for (let w = 900; w >= 320; w -= 8) {
                 panel.width = w;
                 const available = keys.room - keys.trayMinimum;
-                if (available >= settings.fullWidth && available < settings.fullWidth + keys.minimumQuota + keys.spacing) {
-                    verify(quota.visible && settings.visible && !settings.full, "Keep both controls before expanding Settings at " + w);
+                const minimum = keys.settingsCost + keys.minimumQuota + keys.spacing;
+                if (available >= minimum && available < minimum + 16) {
+                    verify(quota.visible && settings.visible, "Keep both controls at " + w);
+                    compare(settings.width, 28);
                     checked = true;
                 }
             }

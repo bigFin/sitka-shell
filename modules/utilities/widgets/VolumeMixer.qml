@@ -4,13 +4,13 @@ import qs.components
 import qs.components.controls
 import qs.services
 import "../../../config"
-import Quickshell
 import Quickshell.Services.Pipewire
 import QtQuick
 import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    objectName: "quickSettingsOutput"
 
     spacing: Config.appearance.spacing.small
 
@@ -20,30 +20,37 @@ ColumnLayout {
     )
 
     StyledText {
-        text: qsTr("Volume Mixer")
+        text: qsTr("Output devices")
         font.weight: 600
         font.pointSize: Config.appearance.font.size.normal
         color: Colours.palette.m3onSurface
     }
 
-    // Master volume
-    VolumeMixerEntry {
-        Layout.fillWidth: true
-        label: qsTr("Master")
-        icon: Audio.muted ? "volume_off" : "volume_up"
-        volume: Audio.volume
-        muted: Audio.muted
-        onVolumeRequested: newVal => Audio.setVolume(newVal)
-        onMuteRequested: newVal => {
-            if (Audio.sink?.audio)
-                Audio.sink.audio.muted = newVal
+    Repeater {
+        model: Audio.sinks.filter(sink => sink)
+        FlatButton {
+            required property var modelData
+            objectName: "quickSettingsSink:" + modelData.id
+            Layout.fillWidth: true
+            text: modelData.description || modelData.name || qsTr("Unknown output")
+            enabled: !!modelData.ready && !!modelData.audio
+            selected: Audio.sink?.id === modelData.id
+            reading: !enabled ? qsTr("Unavailable") : selected ? qsTr("Current") : ""
+            actionLabel: true
+            onClicked: if (!selected) Audio.setAudioSink(modelData)
         }
+    }
+
+    StyledText {
+        visible: Audio.sinks.length === 0
+        text: qsTr("No output devices")
+        color: Colours.palette.m3onSurfaceVariant
     }
 
     // Microphone
     VolumeMixerEntry {
         Layout.fillWidth: true
-        visible: Audio.source !== null
+        visible: !!Audio.source?.ready && !!Audio.source?.audio
         label: qsTr("Microphone")
         icon: Audio.sourceMuted ? "mic_off" : "mic"
         volume: Audio.sourceVolume
@@ -115,26 +122,11 @@ ColumnLayout {
         spacing: Config.appearance.spacing.small
 
         // Mute button
-        StyledRect {
-            implicitWidth: implicitHeight
-            implicitHeight: iconText.implicitHeight + Config.appearance.padding.small * 2
-            radius: Config.appearance.rounding.small
-            color: entry.muted ? Colours.palette.m3errorContainer : "transparent"
-
-            MaterialIcon {
-                id: iconText
-                anchors.centerIn: parent
-                text: entry.icon
-                color: entry.muted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
-                font.pointSize: Config.appearance.font.size.normal
-            }
-
-            StateLayer {
-                radius: parent.radius
-                function onClicked(): void {
-                    entry.muteRequested(!entry.muted)
-                }
-            }
+        FlatButton {
+            glyph: entry.icon
+            selected: entry.muted
+            Accessible.name: (entry.muted ? qsTr("Unmute %1") : qsTr("Mute %1")).arg(entry.label)
+            onClicked: entry.muteRequested(!entry.muted)
         }
 
         // Label and slider
@@ -161,9 +153,10 @@ ColumnLayout {
 
                 StyledSlider {
                     anchors.fill: parent
-                    calibrated: Colours.instrumentTop
+                    calibrated: true
                     Accessible.name: qsTr("%1 volume").arg(entry.label)
                     value: entry.volume
+                    stepSize: 0.05
                     onMoved: entry.volumeRequested(value)
                 }
             }

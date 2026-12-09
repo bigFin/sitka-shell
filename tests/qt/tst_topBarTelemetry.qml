@@ -178,6 +178,36 @@ TestCase {
         compare(key.width, 0);
         Config.launcher = ({enabled:true});
     }
+    function test_jadeLauncherSharesBarFaceWhenIdle() {
+        const first = createTemporaryObject(bar, testCase, {width: 1000, visibilities: drawer});
+        const key = first.children.find(child => child.Accessible.name === "Open launcher");
+        verify(key);
+        drawer.launcher = false;
+        const ink = () => grabImage(first).pixel(12, 8).toString();
+        try {
+            mouseMove(first, 300, 16);
+            Colours.jade = Colours.transparency.enabled = true;
+            tryVerify(() => ink() === "#000000", 1000, "idle key has no backing above the bar");
+            mouseMove(key, 8, 8);
+            tryVerify(() => ink() === "#808080", 1000, "hover still shows the target");
+            mouseClick(key, 2, 2); // The transparent key still owns the full target.
+            tryVerify(() => ink() === "#008000", 1000, "open launcher still has a selected face");
+            key.Accessible.pressAction();
+            mouseMove(first, 300, 16);
+            key.forceActiveFocus();
+            const edge = () => grabImage(first).pixel(6, 8).toString();
+            tryVerify(() => key.activeFocus && edge() === "#008000", 1000, "focus outline remains");
+            key.focus = false;
+            Colours.transparency.enabled = false;
+            tryVerify(() => ink() === "#808080", 1000, "opaque Jade keeps its original key face");
+            Colours.jade = false;
+            Colours.transparency.enabled = true;
+            tryVerify(() => ink() === "#808080", 1000, "other transparent finishes are unchanged");
+        } finally {
+            drawer.launcher = false;
+            Colours.jade = Colours.transparency.enabled = false;
+        }
+    }
     function test_codexWeekly() {
         const first = createTemporaryObject(bar, testCase);
         compare(Config.bar.telemetry.showCodexWeekly, false);

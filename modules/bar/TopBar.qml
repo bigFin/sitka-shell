@@ -99,6 +99,7 @@ StyledRect {
         visible: Config.launcher.enabled
         label: distroLogo.visible ? "" : qsTr("Apps")
         description: qsTr("Open launcher")
+        inlineInstrument: Colours.jade && Colours.transparency.enabled
         selected: root.visibilities.launcher
         onTriggered: root.visibilities.setDrawer("launcher", !root.visibilities.launcher, "explicit")
 

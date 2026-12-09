@@ -15,6 +15,7 @@ Rectangle {
     signal appActivated()
     signal themeOpened()
     required property var backlight
+    property bool glassSurface: false
     property string detail: ""
     readonly property bool choosingTheme: detail === "theme"
     readonly property var adapter: Bluetooth.adapters.values[0] ?? null
@@ -33,8 +34,8 @@ Rectangle {
 
     implicitWidth: 324
     implicitHeight: face.implicitHeight + 2 * inset
-    color: Colours.tPalette.m3surface
-    border.width: 1
+    color: glassSurface ? "transparent" : Colours.tPalette.m3surface
+    border.width: glassSurface ? 0 : 1
     border.color: Qt.alpha(Colours.palette.m3onSurface, 0.24)
 
     ColumnLayout {

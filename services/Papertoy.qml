@@ -22,15 +22,39 @@ Singleton {
         : ScreensaverService.lockShowing ? "background" : preferredLayer
     property string preferredLayer: "background"
     readonly property string currentShaderPath: shaderFile.text().trim() || Config.services.papertoy.shaderPath
+    readonly property string runtimeFeedDir: {
+        const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR");
+        return runtimeDir ? `${runtimeDir}/sitka-feed` : "";
+    }
+    readonly property bool feedRequested: Effects.livingGlassEnabled && runtimeFeedDir.length > 0
+        && !Config.services.papertoy.args.includes("--feed-dir")
+    // 0 = unchecked, 1 = supported, -1 = unsupported (older packaged papertoy binary).
+    property int feedSupportState: 0
+    readonly property var effectiveArgs: {
+        const base = [...Config.services.papertoy.args];
+        if (feedRequested && feedSupportState === 1)
+            base.push("--feed-dir", runtimeFeedDir);
+        return base;
+    }
 
     // The packaged CLI has no --layer. Logical layer changes must not restart it.
     readonly property string launchSpec: enabled && currentShaderPath
-        ? JSON.stringify(["papertoy", currentShaderPath, ...Config.services.papertoy.args]) : ""
+        ? JSON.stringify(["papertoy", currentShaderPath, ...effectiveArgs]) : ""
     property string appliedSpec: ""
     onLaunchSpecChanged: Qt.callLater(reconcile)
-    Component.onCompleted: Qt.callLater(reconcile)
+    onFeedRequestedChanged: Qt.callLater(probeFeedSupport)
+    onEnabledChanged: Qt.callLater(probeFeedSupport)
+    Component.onCompleted: {
+        Qt.callLater(probeFeedSupport);
+        Qt.callLater(reconcile);
+    }
 
     function ensureLoaded(): void {}
+
+    function probeFeedSupport(): void {
+        if (!feedRequested || !enabled || feedSupportState !== 0 || feedProbe.running) return;
+        feedProbe.exec(["papertoy", "--help"]);
+    }
 
     function reconcile(): void {
         if (appliedSpec === launchSpec) return;
@@ -55,6 +79,16 @@ Singleton {
 
     Loader { id: power; active: root.mode === "auto"; sourceComponent: ExternalPower {} }
     Process { id: renderer }
+    Process {
+        id: feedProbe
+        property string output: ""
+        stdout: SplitParser { onRead: line => feedProbe.output += line + "\n" }
+        stderr: SplitParser { onRead: line => feedProbe.output += line + "\n" }
+        onStarted: output = ""
+        onExited: code => {
+            root.feedSupportState = (code === 0 && output.includes("--feed-dir")) ? 1 : -1;
+        }
+    }
 
     // Keep user choices alongside the existing shader selection, not in shell.json
     // (which may be a read-only Home Manager symlink). Missing state defaults off.

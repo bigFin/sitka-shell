@@ -63,20 +63,25 @@ StyledRect {
         }
     }
 
+    property bool glassSurface: false
+
     enableFillets: false
-    color: Colours.tPalette.m3surface
+    color: glassSurface ? "transparent" : Colours.tPalette.m3surface
+    dithered: !glassSurface
     ditherRelief: 0.35
 
     // Osaka leaves the material edge bare; other finishes keep their contact rule.
     property point dockEdges: Qt.point(width, width)
     readonly property color exposedEdge: Colours.jade ? "transparent" : Colours.instrumentTop ? Colours.instrumentLip : Colours.palette.m3outline
     Rectangle {
+        visible: !root.glassSurface
         anchors.bottom: parent.bottom
         width: Math.max(0, Math.min(root.width, root.dockEdges.x))
         height: 1
         color: root.exposedEdge
     }
     Rectangle {
+        visible: !root.glassSurface
         anchors.bottom: parent.bottom
         anchors.right: parent.right
         width: Math.max(0, Math.min(root.width, root.width - root.dockEdges.y))

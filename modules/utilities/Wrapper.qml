@@ -9,6 +9,7 @@ FocusScope {
 
     required property PersistentProperties visibilities
     property string outputName: ""
+    property bool glassSurface: false
     readonly property bool choosing: content.choosingTheme
     readonly property bool ownsKeys: visibilities.keyboardOwner === "utilities"
     readonly property Item focusedControl: Window.window?.activeFocusItem ?? null
@@ -105,6 +106,7 @@ FocusScope {
         Content {
             id: content
             backlight: internalBacklight
+            glassSurface: root.glassSurface
             width: viewport.width
             height: implicitHeight
             onThemeOpened: root.visibilities.setDrawer("utilities", true, "explicit")

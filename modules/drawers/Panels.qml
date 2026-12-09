@@ -24,6 +24,7 @@ Item {
     required property real settingsAnchor
     required property bool utilitiesTop
     required property bool dashboardHandleActive
+    property bool glassSurface: false
 
     readonly property Osd.Wrapper osd: osd
     readonly property Notifications.Wrapper notifications: notifications
@@ -141,6 +142,7 @@ Item {
 
         visibilities: root.visibilities
         outputName: root.screen.name
+        glassSurface: root.utilitiesTop && root.glassSurface
 
         x: root.utilitiesTop ? Math.max(0, Math.min(root.width - width, root.settingsAnchor - root.x - width)) : root.width - width
         y: root.utilitiesTop ? 0 : root.height - height

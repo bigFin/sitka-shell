@@ -9,5 +9,6 @@ CornerPiece 1.0 CornerPiece.qml
 ElevationGlow 1.0 ElevationGlow.qml
 Elevation 1.0 Elevation.qml
 InnerBorder 1.0 InnerBorder.qml
+LivingGlassShelf 1.0 LivingGlassShelf.qml
 ShellShader 1.0 ShellShader.qml
 SitkaTree 1.0 SitkaTree.qml

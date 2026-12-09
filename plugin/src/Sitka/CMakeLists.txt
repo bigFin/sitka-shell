@@ -30,12 +30,13 @@ qt_add_qml_module(sitka
         desktopdatabase.hpp desktopdatabase.cpp
         notificationbackend.hpp notificationbackend.cpp
         externalpower.hpp externalpower.cpp
+        wallpaperfeed.hpp wallpaperfeed.cpp
 )
 
 qt_add_shaders(sitka sitka_surface_material
     PREFIX "/sitka/shaders"
     BASE "shaders"
-    FILES shaders/dither-surface.frag
+    FILES shaders/dither-surface.frag shaders/living-glass-shelf.frag
 )
 
 qt_query_qml_module(sitka
@@ -56,6 +57,6 @@ install(FILES "${module_qmldir}" DESTINATION "${module_dir}")
 install(FILES "${module_typeinfo}" DESTINATION "${module_dir}")
 
 target_link_libraries(sitka PRIVATE
-    Qt::Core Qt::Qml Qt::Gui Qt::Concurrent Qt::Multimedia Qt::DBus
+    Qt::Core Qt::Qml Qt::Quick Qt::Gui Qt::Concurrent Qt::Multimedia Qt::DBus
     PkgConfig::Qalculate PkgConfig::Pipewire PkgConfig::Aubio Cava::Cava
 )

@@ -11,6 +11,7 @@ import qs.modules.dashboard as Dashboard
 import qs.modules.utilities as Utilities
 import Quickshell
 import Quickshell.Wayland
+import Sitka
 import QtQuick
 import QtQuick.Effects
 import "../../utils/scripts/drawerState.js" as DrawerState
@@ -130,7 +131,7 @@ Variants {
 
                     // Paint behind every drawer, outside the panel-derived input mask.
                     BarCast {
-                        visible: Colours.sunTopDrawer
+                        visible: Colours.sunTopDrawer && !livingGlassShelf.rendering
                         y: bar.topInset
                         width: parent.width
                         dockEdges: topBarLoader.item?.dockEdges ?? Qt.point(width, width)
@@ -182,6 +183,33 @@ Variants {
                         }
                     }
 
+                    WallpaperFeed {
+                        id: wallpaperFeed
+                        visible: false
+                        active: bar.topLayout && Effects.livingGlassEnabled && Papertoy.running
+                        outputName: scope.screenName
+                    }
+
+                    LivingGlassShelf {
+                        id: livingGlassShelf
+                        readonly property bool attachedDrawer: panels.utilitiesTop && panels.utilities.height > 0
+                        x: 0
+                        y: 0
+                        width: uiContent.width
+                        height: bar.topInset + (attachedDrawer ? panels.utilities.height : 0)
+                        active: bar.topLayout && Effects.livingGlassEnabled
+                        viewSize: Qt.size(uiContent.width, uiContent.height)
+                        barHeight: bar.topInset
+                        drawerRect: attachedDrawer
+                            ? Qt.rect(panels.x + panels.utilities.x, bar.topInset, panels.utilities.width, panels.utilities.height)
+                            : Qt.rect(0, 0, 0, 0)
+                        preset: Effects.livingGlassPreset
+                        values: Effects.livingGlassValues
+                        isDarkTheme: !Colours.light
+                        wallpaperSource: Wallpapers.current
+                        feedItem: wallpaperFeed
+                    }
+
                     // Content (Bar, Panels, Interactions)
                     Interactions {
                         screen: scope.modelData
@@ -211,6 +239,7 @@ Variants {
                             settingsAnchor: topBarLoader.item?.settingsAnchor ?? width
                             utilitiesTop: topBarLoader.item?.settingsEntryVisible ?? false
                             dashboardHandleActive: topBarLoader.item?.dashboardHandleActive ?? false
+                            glassSurface: livingGlassShelf.rendering
 
                             screen: scope.modelData
                             visibilities: visibilities
@@ -243,6 +272,7 @@ Variants {
                             id: topBar
                             screen: scope.modelData
                             visibilities: scope.visibilities
+                            glassSurface: livingGlassShelf.rendering
                             onBackgroundPressed: if (win.dashboardModal) panels.dashboard.setPointerOpen(false)
                             Dashboard.PullHandle {
                                 id: handle

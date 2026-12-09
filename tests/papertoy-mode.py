@@ -60,7 +60,8 @@ def stage(root):
     shutil.copytree(SOURCE/'components', root/'components')
     shutil.copyfile(SOURCE/'tests/fixtures/PapertoyControls.qml', root/'PapertoyControls.qml')
     files = {
-        'services/qmldir': 'internal M3Palette M3Palette.qml\n' + ''.join(f'singleton {s} {s}.qml\n' for s in (*services, 'IdleInhibitor', 'Colours', 'Wallpapers')),
+        'services/qmldir': 'internal M3Palette M3Palette.qml\n' + ''.join(f'singleton {s} {s}.qml\n' for s in (*services, 'IdleInhibitor', 'Colours', 'Wallpapers', 'Effects')),
+        'services/Effects.qml': 'pragma Singleton\nimport QtQuick\nQtObject { property bool livingGlassEnabled: false }',
         'services/Colours.qml': 'pragma Singleton\nimport QtQuick\nQtObject { property M3Palette palette: M3Palette {}; readonly property var tPalette: palette; property bool light }',
         'services/Wallpapers.qml': 'pragma Singleton\nimport QtQuick\nQtObject { property var list: [] }',
         'components/filedialog/FileDialog.qml': 'import QtQuick\nItem { property string title; property string filterLabel; property var filters; signal accepted(string path) }',

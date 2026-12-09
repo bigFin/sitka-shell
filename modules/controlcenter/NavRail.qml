@@ -203,6 +203,11 @@ Item {
             icon: "wallpaper"
             label: "background"
         }
+
+        NavItem {
+            icon: "auto_awesome"
+            label: "effects"
+        }
     }
 
     component NavItem: Item {

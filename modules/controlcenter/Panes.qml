@@ -86,6 +86,11 @@ Item {
                 source: "BackgroundPane.qml"
             }
 
+            Pane {
+                index: 2
+                source: "EffectsPane.qml"
+            }
+
             Behavior on y {
                 Anim {}
             }

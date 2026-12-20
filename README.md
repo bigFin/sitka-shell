@@ -14,6 +14,8 @@ Field Notes is selected.
 
 Prefer a light finish? See [Rose Vellum in Themes and transparency](#themes-and-transparency).
 
+For an animated background, [pair Sitka with RunePaper](#animated-wallpapers-with-runepaper).
+
 Wallpaper in the Osaka Jade and Rose Vellum screenshots: [*Misty conifer forest landscape* on Magnific](https://www.magnific.com/free-photo/misty-conifer-forest-landscape_427022712.htm).
 
 ## Features
@@ -75,6 +77,20 @@ The module installs the shell, writes `~/.config/sitka/shell.json`, and can run
 Sitka Shell as a user service. The service restarts when a rebuild changes the
 package path; do not also launch `sitka-shell` from the compositor startup
 configuration.
+
+### Animated wallpapers with RunePaper
+
+[RunePaper](https://github.com/bigFin/runepaper) is an optional Wayland app for
+previewing and applying animated wallpapers. [See Sitka with Gemmarium Turbulent
+over the misty forest](https://github.com/bigFin/runepaper#runepaper).
+
+1. In Sitka’s **Control Center → Background**, set **Shader Background (Papertoy)**
+   to **Off** so only RunePaper starts a wallpaper renderer.
+2. Run `nix run github:bigFin/runepaper` in your Wayland session.
+3. Select the bundled **Tidelines** shader and click **Apply wallpaper**.
+   You can preview other shaders without changing your desktop.
+
+For a permanent installation, see [RunePaper’s Home Manager setup](https://github.com/bigFin/runepaper#home-manager).
 
 ## Development
 

@@ -10,13 +10,14 @@ puts the bar at the top. The Usage dashboard above shows sample readings, not a
 connected account. Below, typing `field` in the launcher finds three demo apps;
 Field Notes is selected.
 
-![Launcher search for “field” with Field Notes selected between Field Atlas and Field Recorder](docs/images/osaka-jade-launcher.webp)
+![Sitka’s translucent launcher over the blue waves of Tidelines, with Field Notes selected between Field Atlas and Field Recorder](docs/images/osaka-jade-launcher.webp)
 
 Prefer a light finish? See [Rose Vellum in Themes and transparency](#themes-and-transparency).
 
-For an animated background, [pair Sitka with RunePaper](#animated-wallpapers-with-runepaper).
+The launcher sits over [Tidelines](https://github.com/bigFin/runepaper/blob/7dad07b508677d43b440cc8942cdffd5285da844/desktop/companion/examples/Tidelines.glsl),
+an animated wallpaper bundled with [RunePaper](#animated-wallpapers-with-runepaper).
 
-Wallpaper in the Osaka Jade and Rose Vellum screenshots: [*Misty conifer forest landscape* on Magnific](https://www.magnific.com/free-photo/misty-conifer-forest-landscape_427022712.htm).
+Wallpaper in the Osaka Jade and Rose Vellum Usage screenshots: [*Misty conifer forest landscape* on Magnific](https://www.magnific.com/free-photo/misty-conifer-forest-landscape_427022712.htm).
 
 ## Features
 
@@ -81,8 +82,7 @@ configuration.
 ### Animated wallpapers with RunePaper
 
 [RunePaper](https://github.com/bigFin/runepaper) is an optional Wayland app for
-previewing and applying animated wallpapers. [See Sitka with Gemmarium Turbulent
-over the misty forest](https://github.com/bigFin/runepaper#runepaper).
+previewing and applying animated wallpapers. To try it with Sitka:
 
 1. In Sitka’s **Control Center → Background**, set **Shader Background (Papertoy)**
    to **Off** so only RunePaper starts a wallpaper renderer.

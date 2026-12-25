@@ -17,6 +17,7 @@ Item {
     property bool handleActive: false
     property bool pointerOpened: false
     property bool pinned: false
+    property bool glassSurface: false
     readonly property int usageTab: 4
 
     function toggleUsage(): void {
@@ -302,6 +303,7 @@ Item {
             state: root.state
             expanded: root.expanded
             passiveTopFlash: root.passiveTopFlash
+            glassSurface: root.glassSurface
             pinned: root.pinned
             onPinRequested: root.togglePin()
             onDismissRequested: root.setPointerOpen(false)

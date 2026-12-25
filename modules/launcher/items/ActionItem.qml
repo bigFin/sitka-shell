@@ -3,12 +3,16 @@ import qs.services
 import "../../../config"
 import qs.modules.launcher.services
 import QtQuick
+import "../../utilities/glassInk.mjs" as GlassInk
 
 Item {
     id: root
 
     required property Actions.Action modelData
     required property var list
+    property bool glassSurface: list?.glassSurface ?? false
+    readonly property var glassInk: GlassInk.exposedInk(glassSurface, Colours.light)
+    readonly property var exposedInk: backing.selected || backing.containsMouse || backing.pressed ? null : glassInk
 
     implicitHeight: Config.launcher.sizes.itemHeight
 
@@ -16,6 +20,7 @@ Item {
     anchors.right: parent?.right
 
     ResultStateLayer {
+        id: backing
         selected: root.ListView.isCurrentItem
         radius: Config.appearance.rounding.small
 
@@ -34,6 +39,7 @@ Item {
             id: icon
 
             text: root.modelData?.icon ?? ""
+            color: root.exposedInk?.primary ?? Colours.palette.m3onSurface
             font.pointSize: Config.appearance.font.size.extraLarge
 
             anchors.verticalCenter: parent.verticalCenter
@@ -51,6 +57,7 @@ Item {
                 id: name
 
                 text: root.modelData?.name ?? ""
+                color: root.exposedInk?.primary ?? Colours.palette.m3onSurface
                 font.pointSize: Config.appearance.font.size.normal
             }
 
@@ -59,7 +66,7 @@ Item {
 
                 text: root.modelData?.desc ?? ""
                 font.pointSize: Config.appearance.font.size.small
-                color: Colours.launcherSecondaryText
+                color: root.exposedInk?.secondary ?? Colours.launcherSecondaryText
 
                 elide: Text.ElideRight
                 width: root.width - icon.width - Config.appearance.rounding.normal * 2

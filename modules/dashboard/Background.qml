@@ -8,6 +8,16 @@ Item {
     id: root
 
     required property Wrapper wrapper
+    property var textureHub: null
+    property size viewSize: Qt.size(width, height)
+    property point surfaceOrigin: Qt.point(x, y)
+    property bool glassActive: false
+    property string glassPreset: "off"
+    property var glassValues: ({})
+    property bool isDarkTheme: true
+    // Geometry, not the expanded target, keeps the glass alive during retraction.
+    readonly property bool glassDemand: glassActive && visible && width > 0 && height > 0 && !wrapper.passiveTopFlash
+    readonly property alias glassRendering: glass.rendering
     readonly property real buttressMinVisible: mainRect.filletSize - 0.5
     readonly property bool buttressesVisible: wrapper.buttressSize >= buttressMinVisible
     readonly property real shoulderSize: wrapper.passiveTopFlash ? mainRect.filletSize * wrapper.flashProgress : (buttressesVisible ? mainRect.filletSize : 0)
@@ -26,7 +36,7 @@ Item {
     DrawerPlate {
         id: mainRect
         anchors.fill: parent
-        visible: !root.glassFlash
+        visible: !root.glassFlash && !root.glassRendering
 
         dockAtTop: true
         // Matte readout bed. Preserve the passive app flash and its shoulders.
@@ -58,6 +68,22 @@ Item {
             }
         }
     }
+
+    LivingGlassPlate {
+        id: glass
+        x: -root.shoulderSize
+        width: root.width + 2 * root.shoulderSize
+        height: root.height
+        active: root.glassDemand
+        textureHub: root.textureHub
+        viewSize: root.viewSize
+        surfaceOrigin: Qt.point(root.surfaceOrigin.x + x, root.surfaceOrigin.y)
+        preset: root.glassPreset
+        values: root.glassValues
+        isDarkTheme: root.isDarkTheme
+        dockEdge: "top"
+        shoulderWidth: root.shoulderSize
+    }
     
     // The ordinary plate overlaps its centre fills over a full-silhouette
     // shadow. The glass nameplate is one unoutlined coat of the bar material.
@@ -82,7 +108,7 @@ Item {
     }
 
     Rectangle {
-        visible: Colours.jade && (mainRect.instrumentBed || root.glassFlash)
+        visible: Colours.jade && ((mainRect.instrumentBed && !root.glassRendering) || root.glassFlash)
         x: 2 + (root.glassFlash ? root.flashCut : 0); y: root.height
         width: root.glassFlash ? Math.max(0, root.width - 2 * root.flashCut) : root.width; height: 3
         color: Qt.alpha(Colours.palette.m3shadow, 0.42)
@@ -97,7 +123,7 @@ Item {
         color: mainRect.color
         anchors.right: parent.left
         anchors.top: parent.top
-        visible: !root.glassFlash && width > 0
+        visible: !root.glassFlash && !root.glassRendering && width > 0
         width: root.shoulderSize
         height: width
     }
@@ -110,7 +136,7 @@ Item {
         color: mainRect.color
         anchors.left: parent.right
         anchors.top: parent.top
-        visible: !root.glassFlash && width > 0
+        visible: !root.glassFlash && !root.glassRendering && width > 0
         width: root.shoulderSize
         height: width
     }

@@ -36,7 +36,7 @@ qt_add_qml_module(sitka
 qt_add_shaders(sitka sitka_surface_material
     PREFIX "/sitka/shaders"
     BASE "shaders"
-    FILES shaders/dither-surface.frag shaders/living-glass-shelf.frag
+    FILES shaders/dither-surface.frag shaders/living-glass-shelf.frag shaders/living-glass-plate.frag shaders/vfd-display.frag
 )
 
 qt_query_qml_module(sitka

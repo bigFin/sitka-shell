@@ -1,4 +1,5 @@
 import qs.components
+import qs.components.effects
 import qs.components.misc
 import qs.services
 import "../../config"
@@ -122,6 +123,8 @@ RowLayout {
         property color fg2: Colours.palette.m3secondary
         property color bg1: Colours.palette.m3primaryContainer
         property color bg2: Colours.palette.m3secondaryContainer
+        readonly property bool vfdActive: Effects.vfdEnabled && animateReadings && visible
+        readonly property var vfdInk: primaryWell.item
 
         implicitWidth: Config.dashboard.sizes.resourceSize * primaryMult
         implicitHeight: Config.dashboard.sizes.resourceSize * primaryMult
@@ -132,6 +135,26 @@ RowLayout {
         onFg2Changed: canvas.requestPaint()
         onBg1Changed: canvas.requestPaint()
         onBg2Changed: canvas.requestPaint()
+        onVfdInkChanged: canvas.requestPaint()
+        Connections {
+            target: res.vfdInk
+            function onUniformsChanged(): void { canvas.requestPaint(); }
+        }
+
+        Loader {
+            id: primaryWell
+            anchors.fill: parent
+            active: res.vfdActive
+            sourceComponent: VfdWell { radius: Math.min(width, height) / 2; activity: Math.max(res.value1, res.value2) }
+        }
+
+        Loader {
+            id: secondaryWell
+            anchors.fill: secondaryReadout
+            anchors.margins: -4
+            active: res.vfdActive
+            sourceComponent: VfdWell { radius: 4; activity: res.value2 }
+        }
 
         Column {
             anchors.centerIn: parent
@@ -140,6 +163,8 @@ RowLayout {
                 anchors.horizontalCenter: parent.horizontalCenter
 
                 text: res.label1
+                color: res.vfdInk?.phosphorColor ?? Colours.palette.m3onSurface
+                font.family: res.vfdInk ? Config.appearance.font.family.mono : Config.appearance.font.family.sans
                 font.pointSize: Config.appearance.font.size.extraLarge * res.primaryMult
             }
 
@@ -147,12 +172,13 @@ RowLayout {
                 anchors.horizontalCenter: parent.horizontalCenter
 
                 text: res.sublabel1
-                color: Colours.palette.m3onSurfaceVariant
+                color: res.vfdInk?.dimColor ?? Colours.palette.m3onSurfaceVariant
                 font.pointSize: Config.appearance.font.size.smaller * res.primaryMult
             }
         }
 
         Column {
+            id: secondaryReadout
             anchors.horizontalCenter: parent.right
             anchors.top: parent.verticalCenter
             anchors.horizontalCenterOffset: -res.thickness / 2
@@ -162,6 +188,8 @@ RowLayout {
                 anchors.horizontalCenter: parent.horizontalCenter
 
                 text: res.label2
+                color: secondaryWell.item?.accentColor ?? Colours.palette.m3onSurface
+                font.family: secondaryWell.item ? Config.appearance.font.family.mono : Config.appearance.font.family.sans
                 font.pointSize: Config.appearance.font.size.smaller * res.primaryMult
             }
 
@@ -169,7 +197,7 @@ RowLayout {
                 anchors.horizontalCenter: parent.horizontalCenter
 
                 text: res.sublabel2
-                color: Colours.palette.m3onSurfaceVariant
+                color: secondaryWell.item?.dimColor ?? Colours.palette.m3onSurfaceVariant
                 font.pointSize: Config.appearance.font.size.small * res.primaryMult
             }
         }
@@ -208,22 +236,22 @@ RowLayout {
 
                 ctx.beginPath();
                 ctx.arc(cx, cy, radius, a1s, a1e, false);
-                ctx.strokeStyle = res.bg1;
+                ctx.strokeStyle = res.vfdInk?.ghostColor ?? res.bg1;
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(cx, cy, radius, a1s, (a1e - a1s) * res.value1 + a1s, false);
-                ctx.strokeStyle = res.fg1;
+                ctx.strokeStyle = res.vfdInk?.phosphorColor ?? res.fg1;
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(cx, cy, radius, a2s, a2e, false);
-                ctx.strokeStyle = res.bg2;
+                ctx.strokeStyle = res.vfdInk?.ghostColor ?? res.bg2;
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(cx, cy, radius, a2s, (a2e - a2s) * res.value2 + a2s, false);
-                ctx.strokeStyle = res.fg2;
+                ctx.strokeStyle = res.vfdInk?.accentColor ?? res.fg2;
                 ctx.stroke();
             }
         }

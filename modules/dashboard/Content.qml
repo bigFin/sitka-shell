@@ -18,6 +18,7 @@ Item {
     required property bool expanded
     required property bool passiveTopFlash
     required property bool pinned
+    property bool glassSurface: false
     required property int usageTab
     required property real availableWidth
     required property real availableHeight
@@ -36,7 +37,7 @@ Item {
     // Mirror the bar's relief at the contact edge. Grain ends with the
     // selector rail: the instruments below are printed on a quiet face.
     StyledRect {
-        visible: Colours.sunTopDrawer && root.expanded && !Colours.jade && !Colours.roseVellumActive
+        visible: !root.glassSurface && Colours.sunTopDrawer && root.expanded && !Colours.jade && !Colours.roseVellumActive
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
@@ -182,6 +183,7 @@ Item {
                     //TODO Add a way to mitigate overflow, I implemented a solution in dashboard/ActiveWindow but it's meh.
                     id: activeWindow
                     paperInk: Colours.jade && root.passiveTopFlash
+                    glassSurface: root.glassSurface
                     Layout.fillWidth: true
                 }
 

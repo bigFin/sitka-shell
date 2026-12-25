@@ -5,12 +5,16 @@ import "../../../config"
 import Quickshell
 import Quickshell.Widgets
 import QtQuick
+import "../../utilities/glassInk.mjs" as GlassInk
 
 Item {
     id: root
 
     required property var modelData
     required property PersistentProperties visibilities
+    property bool glassSurface: ListView.view?.glassSurface ?? false
+    readonly property var glassInk: GlassInk.exposedInk(glassSurface, Colours.light)
+    readonly property var exposedInk: backing.selected || backing.containsMouse || backing.pressed ? null : glassInk
 
     implicitHeight: Config.launcher.sizes.itemHeight
 
@@ -23,6 +27,7 @@ Item {
     anchors.right: parent?.right
 
     ResultStateLayer {
+        id: backing
         selected: root.ListView.isCurrentItem
         radius: Config.appearance.rounding.small
 
@@ -59,6 +64,7 @@ Item {
                 id: name
 
                 text: root.modelData?.name ?? ""
+                color: root.exposedInk?.primary ?? Colours.palette.m3onSurface
                 font.weight: Colours.instrumentTop && root.ListView.isCurrentItem ? Font.DemiBold : Font.Normal
                 font.pointSize: Config.appearance.font.size.normal
             }
@@ -68,7 +74,7 @@ Item {
 
                 text: (root.modelData?.comment || root.modelData?.genericName || root.modelData?.name) ?? ""
                 font.pointSize: Config.appearance.font.size.small
-                color: Colours.launcherSecondaryText
+                color: root.exposedInk?.secondary ?? Colours.launcherSecondaryText
 
                 elide: Text.ElideRight
                 width: root.width - icon.width - Config.appearance.rounding.normal * 2

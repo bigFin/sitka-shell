@@ -2,12 +2,71 @@
 
 #include <QtQuick/qquickitemgrabresult.h>
 #include <QtQuick/qquickwindow.h>
+#include <cmath>
 #include <qdir.h>
 #include <qfileinfo.h>
+#include <qjsengine.h>
 #include <qqmlengine.h>
 #include <qthreadpool.h>
+#include <unordered_map>
+#include <utility>
 
 namespace sitka {
+
+namespace {
+
+QJSEngine* resolveJsEngine(const QObject* object) {
+    if (auto* engine = qmlEngine(object)) {
+        return engine;
+    }
+    return qjsEngine(object);
+}
+
+} // namespace
+
+CUtils::CUtils(QObject* parent)
+    : QObject(parent)
+    , m_guard(std::make_shared<LifetimeGuard>()) {
+    m_guard->owner = this;
+}
+
+CUtils::~CUtils() {
+    {
+        std::lock_guard lock(m_guard->mutex);
+        m_guard->owner = nullptr;
+    }
+    m_pendingCallbacks.clear();
+}
+
+uint64_t CUtils::registerCallbacks(QJSValue primary, QJSValue secondary) {
+    const uint64_t requestId = m_nextRequestId++;
+    m_pendingCallbacks.insert(requestId, PendingCallbacks{ std::move(primary), std::move(secondary) });
+    return requestId;
+}
+
+CUtils::PendingCallbacks CUtils::takeCallbacks(uint64_t requestId) {
+    return m_pendingCallbacks.take(requestId);
+}
+
+void CUtils::postToOwner(const std::shared_ptr<LifetimeGuard>& guard, std::function<void(CUtils*)> fn) {
+    std::lock_guard lock(guard->mutex);
+    if (guard->owner == nullptr) {
+        return;
+    }
+    QMetaObject::invokeMethod(
+        guard->owner,
+        [guard, fn = std::move(fn)]() {
+            CUtils* owner = nullptr;
+            {
+                std::lock_guard innerLock(guard->mutex);
+                owner = guard->owner;
+            }
+            if (owner != nullptr) {
+                fn(owner);
+            }
+        },
+        Qt::QueuedConnection);
+}
 
 void CUtils::saveItem(QQuickItem* target, const QUrl& path) {
     this->saveItem(target, path, QRect(), QJSValue(), QJSValue());
@@ -18,15 +77,15 @@ void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect) {
 }
 
 void CUtils::saveItem(QQuickItem* target, const QUrl& path, QJSValue onSaved) {
-    this->saveItem(target, path, QRect(), onSaved, QJSValue());
+    this->saveItem(target, path, QRect(), std::move(onSaved), QJSValue());
 }
 
 void CUtils::saveItem(QQuickItem* target, const QUrl& path, QJSValue onSaved, QJSValue onFailed) {
-    this->saveItem(target, path, QRect(), onSaved, onFailed);
+    this->saveItem(target, path, QRect(), std::move(onSaved), std::move(onFailed));
 }
 
 void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, QJSValue onSaved) {
-    this->saveItem(target, path, rect, onSaved, QJSValue());
+    this->saveItem(target, path, rect, std::move(onSaved), QJSValue());
 }
 
 void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, QJSValue onSaved, QJSValue onFailed) {
@@ -47,17 +106,32 @@ void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, Q
 
     auto scaledRect = rect;
     const qreal scale = target->window()->devicePixelRatio();
-    if (rect.isValid() && scale != 1.0) {
+    if (rect.isValid() && !qFuzzyCompare(scale, 1.0)) {
         scaledRect =
             QRectF(rect.left() * scale, rect.top() * scale, rect.width() * scale, rect.height() * scale).toRect();
     }
 
     const QSharedPointer<const QQuickItemGrabResult> grabResult = target->grabToImage();
+    if (!grabResult) {
+        qWarning() << "CUtils::saveItem: failed to grab target" << target;
+        if (onFailed.isCallable()) {
+            auto* engine = resolveJsEngine(this);
+            const QJSValue pathValue =
+                engine ? engine->toScriptValue(QVariant::fromValue(path)) : QJSValue(path.toString());
+            onFailed.call({ pathValue });
+        }
+        return;
+    }
 
     QObject::connect(grabResult.data(), &QQuickItemGrabResult::ready, this,
-        [grabResult, scaledRect, path, onSaved, onFailed, this]() {
-            QThreadPool::globalInstance()->start([grabResult, scaledRect, path, onSaved, onFailed, this] {
-                QImage image = grabResult->image();
+        [grabResult, scaledRect, path, onSaved = std::move(onSaved), onFailed = std::move(onFailed), this]() mutable {
+            const QImage grabbedImage = grabResult->image();
+            const bool hasCallback = onSaved.isCallable() || onFailed.isCallable();
+            const uint64_t requestId = hasCallback ? registerCallbacks(std::move(onSaved), std::move(onFailed)) : 0;
+            const auto guard = m_guard;
+
+            QThreadPool::globalInstance()->start([guard, requestId, grabbedImage, scaledRect, path]() {
+                QImage image = grabbedImage;
 
                 if (scaledRect.isValid()) {
                     image = image.copy(scaledRect);
@@ -66,23 +140,27 @@ void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, Q
                 const QString file = path.toLocalFile();
                 const QString parent = QFileInfo(file).absolutePath();
                 const bool success = QDir().mkpath(parent) && image.save(file);
+                if (!success) {
+                    qWarning() << "CUtils::saveItem: failed to save" << path;
+                }
 
-                QMetaObject::invokeMethod(
-                    this,
-                    [file, success, path, onSaved, onFailed, this]() {
-                        if (success) {
-                            if (onSaved.isCallable()) {
-                                onSaved.call(
-                                    { QJSValue(file), qmlEngine(this)->toScriptValue(QVariant::fromValue(path)) });
-                            }
-                        } else {
-                            qWarning() << "CUtils::saveItem: failed to save" << path;
-                            if (onFailed.isCallable()) {
-                                onFailed.call({ qmlEngine(this)->toScriptValue(QVariant::fromValue(path)) });
-                            }
+                if (requestId == 0) {
+                    return;
+                }
+
+                postToOwner(guard, [requestId, file, path, success](CUtils* self) {
+                    auto callbacks = self->takeCallbacks(requestId);
+                    auto* engine = resolveJsEngine(self);
+                    const QJSValue pathValue =
+                        engine ? engine->toScriptValue(QVariant::fromValue(path)) : QJSValue(path.toString());
+                    if (success) {
+                        if (callbacks.primary.isCallable()) {
+                            callbacks.primary.call({ QJSValue(file), pathValue });
                         }
-                    },
-                    Qt::QueuedConnection);
+                    } else if (callbacks.secondary.isCallable()) {
+                        callbacks.secondary.call({ pathValue });
+                    }
+                });
             });
         });
 }
@@ -109,7 +187,7 @@ bool CUtils::copyFile(const QUrl& source, const QUrl& target, bool overwrite) co
 }
 
 void CUtils::getDominantColour(QQuickItem* item, QJSValue callback) {
-    this->getDominantColour(item, 128, callback);
+    this->getDominantColour(item, 128, std::move(callback));
 }
 
 void CUtils::getDominantColour(QQuickItem* item, int rescaleSize, QJSValue callback) {
@@ -118,34 +196,41 @@ void CUtils::getDominantColour(QQuickItem* item, int rescaleSize, QJSValue callb
         return;
     }
 
-    if (!item->window()) {
-        // Fail silently to avoid warning
+    if (!item->window() || !callback.isCallable()) {
         return;
     }
 
     const QSharedPointer<const QQuickItemGrabResult> grabResult = item->grabToImage();
+    if (!grabResult) {
+        return;
+    }
 
-    QObject::connect(
-        grabResult.data(), &QQuickItemGrabResult::ready, this, [grabResult, rescaleSize, callback, this]() {
+    QObject::connect(grabResult.data(), &QQuickItemGrabResult::ready, this,
+        [grabResult, rescaleSize, callback = std::move(callback), this]() mutable {
             const QImage image = grabResult->image();
+            const uint64_t requestId = registerCallbacks(std::move(callback));
+            const auto guard = m_guard;
 
-            QThreadPool::globalInstance()->start([grabResult, image, rescaleSize, callback, this]() {
-                const QColor color = this->findDominantColour(image, rescaleSize);
+            QThreadPool::globalInstance()->start([guard, requestId, image, rescaleSize]() {
+                const QColor color = CUtils::findDominantColour(image, rescaleSize);
 
-                if (callback.isCallable()) {
-                    QMetaObject::invokeMethod(
-                        this,
-                        [color, callback, this]() {
-                            callback.call({ qmlEngine(this)->toScriptValue(QVariant::fromValue(color)) });
-                        },
-                        Qt::QueuedConnection);
-                }
+                postToOwner(guard, [requestId, color](CUtils* self) {
+                    auto callbacks = self->takeCallbacks(requestId);
+                    if (!callbacks.primary.isCallable()) {
+                        return;
+                    }
+                    if (auto* engine = resolveJsEngine(self)) {
+                        callbacks.primary.call({ engine->toScriptValue(QVariant::fromValue(color)) });
+                    } else {
+                        callbacks.primary.call({ QJSValue(color.name(QColor::HexArgb)) });
+                    }
+                });
             });
         });
 }
 
 void CUtils::getDominantColour(const QString& path, QJSValue callback) {
-    this->getDominantColour(path, 128, callback);
+    this->getDominantColour(path, 128, std::move(callback));
 }
 
 void CUtils::getDominantColour(const QString& path, int rescaleSize, QJSValue callback) {
@@ -154,28 +239,41 @@ void CUtils::getDominantColour(const QString& path, int rescaleSize, QJSValue ca
         return;
     }
 
-    QThreadPool::globalInstance()->start([path, rescaleSize, callback, this]() {
+    if (!callback.isCallable()) {
+        return;
+    }
+
+    const uint64_t requestId = registerCallbacks(std::move(callback));
+    const auto guard = m_guard;
+
+    QThreadPool::globalInstance()->start([guard, requestId, path, rescaleSize]() {
         const QImage image(path);
 
         if (image.isNull()) {
             qWarning() << "CUtils::getDominantColour: failed to load image" << path;
+            postToOwner(guard, [requestId](CUtils* self) {
+                self->takeCallbacks(requestId);
+            });
             return;
         }
 
-        const QColor color = this->findDominantColour(image, rescaleSize);
+        const QColor color = CUtils::findDominantColour(image, rescaleSize);
 
-        if (callback.isCallable()) {
-            QMetaObject::invokeMethod(
-                this,
-                [color, callback, this]() {
-                    callback.call({ qmlEngine(this)->toScriptValue(QVariant::fromValue(color)) });
-                },
-                Qt::QueuedConnection);
-        }
+        postToOwner(guard, [requestId, color](CUtils* self) {
+            auto callbacks = self->takeCallbacks(requestId);
+            if (!callbacks.primary.isCallable()) {
+                return;
+            }
+            if (auto* engine = resolveJsEngine(self)) {
+                callbacks.primary.call({ engine->toScriptValue(QVariant::fromValue(color)) });
+            } else {
+                callbacks.primary.call({ QJSValue(color.name(QColor::HexArgb)) });
+            }
+        });
     });
 }
 
-QColor CUtils::findDominantColour(const QImage& image, int rescaleSize) const {
+QColor CUtils::findDominantColour(const QImage& image, int rescaleSize) {
     if (image.isNull()) {
         qWarning() << "CUtils::findDominantColour: image is null";
         return QColor();
@@ -192,25 +290,23 @@ QColor CUtils::findDominantColour(const QImage& image, int rescaleSize) const {
     }
 
     std::unordered_map<uint32_t, int> colours;
-    const uchar* data = img.bits();
     const int width = img.width();
     const int height = img.height();
-    const qsizetype bytesPerLine = img.bytesPerLine();
 
     for (int y = 0; y < height; ++y) {
-        const uchar* line = data + y * bytesPerLine;
+        const auto* line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
         for (int x = 0; x < width; ++x) {
-            const uchar* pixel = line + x * 4;
+            const QRgb pixel = line[x];
 
-            if (pixel[3] == 0) {
+            if (qAlpha(pixel) == 0) {
                 continue;
             }
 
-            uint32_t r = static_cast<uint32_t>(pixel[0] & 0xF8);
-            uint32_t g = static_cast<uint32_t>(pixel[1] & 0xF8);
-            uint32_t b = static_cast<uint32_t>(pixel[2] & 0xF8);
+            const uint32_t r = static_cast<uint32_t>(qRed(pixel) & 0xF8);
+            const uint32_t g = static_cast<uint32_t>(qGreen(pixel) & 0xF8);
+            const uint32_t b = static_cast<uint32_t>(qBlue(pixel) & 0xF8);
 
-            uint32_t colour = (r << 16) | (g << 8) | b;
+            const uint32_t colour = (r << 16) | (g << 8) | b;
             ++colours[colour];
         }
     }
@@ -224,11 +320,11 @@ QColor CUtils::findDominantColour(const QImage& image, int rescaleSize) const {
         }
     }
 
-    return QColor((0xFFu << 24) | dominantColour);
+    return QColor::fromRgba((0xFFu << 24) | dominantColour);
 }
 
 void CUtils::getAverageLuminance(QQuickItem* item, QJSValue callback) {
-    this->getAverageLuminance(item, 128, callback);
+    this->getAverageLuminance(item, 128, std::move(callback));
 }
 
 void CUtils::getAverageLuminance(QQuickItem* item, int rescaleSize, QJSValue callback) {
@@ -237,34 +333,36 @@ void CUtils::getAverageLuminance(QQuickItem* item, int rescaleSize, QJSValue cal
         return;
     }
 
-    if (!item->window()) {
-        // Fail silently to avoid warning
+    if (!item->window() || !callback.isCallable()) {
         return;
     }
 
     const QSharedPointer<const QQuickItemGrabResult> grabResult = item->grabToImage();
+    if (!grabResult) {
+        return;
+    }
 
-    QObject::connect(
-        grabResult.data(), &QQuickItemGrabResult::ready, this, [grabResult, rescaleSize, callback, this]() {
+    QObject::connect(grabResult.data(), &QQuickItemGrabResult::ready, this,
+        [grabResult, rescaleSize, callback = std::move(callback), this]() mutable {
             const QImage image = grabResult->image();
+            const uint64_t requestId = registerCallbacks(std::move(callback));
+            const auto guard = m_guard;
 
-            QThreadPool::globalInstance()->start([grabResult, image, rescaleSize, callback, this]() {
-                const qreal luminance = this->findAverageLuminance(image, rescaleSize);
+            QThreadPool::globalInstance()->start([guard, requestId, image, rescaleSize]() {
+                const qreal luminance = CUtils::findAverageLuminance(image, rescaleSize);
 
-                if (callback.isCallable()) {
-                    QMetaObject::invokeMethod(
-                        this,
-                        [luminance, callback]() {
-                            callback.call({ QJSValue(luminance) });
-                        },
-                        Qt::QueuedConnection);
-                }
+                postToOwner(guard, [requestId, luminance](CUtils* self) {
+                    auto callbacks = self->takeCallbacks(requestId);
+                    if (callbacks.primary.isCallable()) {
+                        callbacks.primary.call({ QJSValue(luminance) });
+                    }
+                });
             });
         });
 }
 
 void CUtils::getAverageLuminance(const QString& path, QJSValue callback) {
-    this->getAverageLuminance(path, 128, callback);
+    this->getAverageLuminance(path, 128, std::move(callback));
 }
 
 void CUtils::getAverageLuminance(const QString& path, int rescaleSize, QJSValue callback) {
@@ -273,28 +371,36 @@ void CUtils::getAverageLuminance(const QString& path, int rescaleSize, QJSValue 
         return;
     }
 
-    QThreadPool::globalInstance()->start([path, rescaleSize, callback, this]() {
+    if (!callback.isCallable()) {
+        return;
+    }
+
+    const uint64_t requestId = registerCallbacks(std::move(callback));
+    const auto guard = m_guard;
+
+    QThreadPool::globalInstance()->start([guard, requestId, path, rescaleSize]() {
         const QImage image(path);
 
         if (image.isNull()) {
             qWarning() << "CUtils::getAverageLuminance: failed to load image" << path;
+            postToOwner(guard, [requestId](CUtils* self) {
+                self->takeCallbacks(requestId);
+            });
             return;
         }
 
-        const qreal luminance = this->findAverageLuminance(image, rescaleSize);
+        const qreal luminance = CUtils::findAverageLuminance(image, rescaleSize);
 
-        if (callback.isCallable()) {
-            QMetaObject::invokeMethod(
-                this,
-                [luminance, callback]() {
-                    callback.call({ QJSValue(luminance) });
-                },
-                Qt::QueuedConnection);
-        }
+        postToOwner(guard, [requestId, luminance](CUtils* self) {
+            auto callbacks = self->takeCallbacks(requestId);
+            if (callbacks.primary.isCallable()) {
+                callbacks.primary.call({ QJSValue(luminance) });
+            }
+        });
     });
 }
 
-qreal CUtils::findAverageLuminance(const QImage& image, int rescaleSize) const {
+qreal CUtils::findAverageLuminance(const QImage& image, int rescaleSize) {
     if (image.isNull()) {
         qWarning() << "CUtils::findAverageLuminance: image is null";
         return 0.0;
@@ -310,26 +416,24 @@ qreal CUtils::findAverageLuminance(const QImage& image, int rescaleSize) const {
         img = img.convertToFormat(QImage::Format_ARGB32);
     }
 
-    const uchar* data = img.bits();
     const int width = img.width();
     const int height = img.height();
-    const qsizetype bytesPerLine = img.bytesPerLine();
 
     qreal totalLuminance = 0.0;
     int count = 0;
 
     for (int y = 0; y < height; ++y) {
-        const uchar* line = data + y * bytesPerLine;
+        const auto* line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
         for (int x = 0; x < width; ++x) {
-            const uchar* pixel = line + x * 4;
+            const QRgb pixel = line[x];
 
-            if (pixel[3] == 0) {
+            if (qAlpha(pixel) == 0) {
                 continue;
             }
 
-            const qreal r = pixel[0] / 255.0;
-            const qreal g = pixel[1] / 255.0;
-            const qreal b = pixel[2] / 255.0;
+            const qreal r = qRed(pixel) / 255.0;
+            const qreal g = qGreen(pixel) / 255.0;
+            const qreal b = qBlue(pixel) / 255.0;
 
             totalLuminance += std::sqrt(0.299 * r * r + 0.587 * g * g + 0.114 * b * b);
             ++count;

@@ -15,6 +15,9 @@ StackView {
     signal dismissed()
     required property QsMenuHandle trayItem
     property bool keyboardNavigation: false
+    property bool glassSurface: false
+    property var glassInk: null
+    readonly property var resolvedGlassInk: glassInk ?? (glassSurface && Colours.roseVellumActive ? ({ primary: "#202624", secondary: "#28322d" }) : null)
     function handleKey(key): bool {
         if (!keyboardNavigation || !currentItem) return false;
         if (key === Qt.Key_Left || key === Qt.Key_Backspace) {
@@ -128,13 +131,23 @@ StackView {
                 Accessible.ignored: !root.keyboardNavigation || !!entry?.isSeparator
                 Accessible.onPressAction: invoke()
                 border.width: menu.keyboardIndex === index && root.keyboardNavigation ? 1 : 0
-                border.color: Colours.palette.m3onSurface
+                border.color: root.resolvedGlassInk?.primary ?? Colours.palette.m3onSurface
 
                 implicitWidth: Config.bar.sizes.trayMenuWidth
                 implicitHeight: entry?.isSeparator ? 1 : children.implicitHeight
 
                 radius: Config.appearance.rounding.full
-                color: entry?.isSeparator ? Colours.palette.m3outlineVariant : "transparent"
+                dithered: !root.glassSurface
+                color: entry?.isSeparator
+                    ? (root.resolvedGlassInk ? Qt.alpha(root.resolvedGlassInk.secondary, 0.35) : Colours.palette.m3outlineVariant)
+                    : (root.glassSurface && rowHover.hovered && (entry?.enabled ?? false)
+                        ? Qt.alpha(root.resolvedGlassInk?.primary ?? Colours.palette.m3onSurface, 0.1)
+                        : "transparent")
+
+                HoverHandler {
+                    id: rowHover
+                    enabled: root.glassSurface && !(item.entry?.isSeparator ?? true)
+                }
 
                 Loader {
                     id: children
@@ -154,6 +167,7 @@ StackView {
                             anchors.rightMargin: -Config.appearance.padding.smaller
 
                             radius: item.radius
+                            color: root.resolvedGlassInk?.primary ?? Colours.palette.m3onSurface
                             disabled: !(item.entry?.enabled ?? false)
 
                             function onClicked(): void {
@@ -183,7 +197,10 @@ StackView {
                             anchors.leftMargin: icon.active ? Config.appearance.spacing.smaller : 0
 
                             text: labelMetrics.elidedText
-                            color: (item.entry?.enabled ?? false) ? Colours.palette.m3onSurface : Colours.palette.m3outline
+                            color: (item.entry?.enabled ?? false)
+                                ? (root.resolvedGlassInk?.primary ?? Colours.palette.m3onSurface)
+                                : (root.resolvedGlassInk?.secondary ?? Colours.palette.m3outline)
+                            opacity: (item.entry?.enabled ?? false) ? 1 : (root.glassSurface ? 0.78 : 1)
                         }
 
                         TextMetrics {
@@ -208,7 +225,10 @@ StackView {
 
                             sourceComponent: MaterialIcon {
                                 text: "chevron_right"
-                                color: (item.entry?.enabled ?? false) ? Colours.palette.m3onSurface : Colours.palette.m3outline
+                                color: (item.entry?.enabled ?? false)
+                                    ? (root.resolvedGlassInk?.primary ?? Colours.palette.m3onSurface)
+                                    : (root.resolvedGlassInk?.secondary ?? Colours.palette.m3outline)
+                                opacity: (item.entry?.enabled ?? false) ? 1 : (root.glassSurface ? 0.78 : 1)
                             }
                         }
                     }

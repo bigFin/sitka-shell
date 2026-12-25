@@ -5,11 +5,15 @@ import Sitka
 import Quickshell
 import QtQuick
 import QtQuick.Layouts
+import "../../utilities/glassInk.mjs" as GlassInk
 
 Item {
     id: root
 
     required property var list
+    property bool glassSurface: list?.glassSurface ?? false
+    readonly property var glassInk: GlassInk.exposedInk(glassSurface, Colours.light)
+    readonly property var exposedInk: backing.selected || backing.containsMouse || backing.pressed ? null : glassInk
     readonly property string math: list.search.text.slice(`${Config.launcher.actionPrefix}calc `.length)
 
     function onClicked(): void {
@@ -23,6 +27,7 @@ Item {
     anchors.right: parent?.right
 
     ResultStateLayer {
+        id: backing
         selected: root.ListView.isCurrentItem
         radius: Config.appearance.rounding.full
 
@@ -41,6 +46,7 @@ Item {
 
         MaterialIcon {
             text: "function"
+            color: root.exposedInk?.primary ?? Colours.palette.m3onSurface
             font.pointSize: Config.appearance.font.size.extraLarge
             Layout.alignment: Qt.AlignVCenter
         }
@@ -52,8 +58,8 @@ Item {
                 if (text.includes("error: ") || text.includes("warning: "))
                     return Colours.palette.m3error;
                 if (!root.math)
-                    return Colours.palette.m3onSurfaceVariant;
-                return Colours.palette.m3onSurface;
+                    return root.exposedInk?.secondary ?? Colours.palette.m3onSurfaceVariant;
+                return root.exposedInk?.primary ?? Colours.palette.m3onSurface;
             }
 
             text: root.math.length > 0 ? Qalculator.eval(root.math) : qsTr("Type an expression to calculate")

@@ -8,6 +8,14 @@ Item {
     id: root
 
     required property Wrapper wrapper
+    property var textureHub: null
+    property size viewSize: Qt.size(width, height)
+    property point surfaceOrigin: Qt.point(x, y)
+    property bool glassActive: false
+    property string glassPreset: "off"
+    property var glassValues: ({})
+    property bool isDarkTheme: true
+    readonly property alias glassRendering: osdGlass.rendering
     
     width: wrapper.width
     height: wrapper.height
@@ -18,6 +26,7 @@ Item {
     StyledRect {
         id: mainRect
         anchors.fill: parent
+        visible: !osdGlass.rendering
         
         color: Colours.tPalette.m3surface
         
@@ -32,10 +41,25 @@ Item {
         fillDisabledFillets: true
     }
 
+    LivingGlassPlate {
+        id: osdGlass
+        anchors.fill: parent
+        active: root.glassActive && root.visible && root.height > 2
+        textureHub: root.textureHub
+        viewSize: root.viewSize
+        surfaceOrigin: root.surfaceOrigin
+        dockEdge: "right"
+        cornerRadius: mainRect.filletSize
+        preset: root.glassPreset
+        values: root.glassValues
+        isDarkTheme: root.isDarkTheme
+    }
+
     // Top Buttress (Right Edge): Sits above, aligned right.
     // Orientation 2: Straight Right & Bottom edges.
     Buttress {
         id: topButtress
+        visible: !osdGlass.rendering
         orientation: 2
         size: mainRect.filletSize
         color: mainRect.color
@@ -48,6 +72,7 @@ Item {
     // Orientation 0: Straight Right & Top edges.
     Buttress {
         id: bottomButtress
+        visible: !osdGlass.rendering
         orientation: 0
         size: mainRect.filletSize
         color: mainRect.color

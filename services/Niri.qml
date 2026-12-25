@@ -60,11 +60,10 @@ Singleton {
 
         function onFocusSerialChanged(): void {
             const pos = ActiveWindowModel.window?.layout?.pos_in_scrolling_layout;
-            if (!Array.isArray(pos)) {
+            if (!Array.isArray(pos) || typeof pos[0] !== "number" || !Number.isFinite(pos[0])) {
                 root.scrollDirection = "none";
                 return;
             }
-
             const currentCol = pos[0];
             if (root.lastFocusedColumn >= 0)
                 root.scrollDirection = currentCol > root.lastFocusedColumn ? "right" : currentCol < root.lastFocusedColumn ? "left" : "none";
@@ -72,170 +71,197 @@ Singleton {
         }
     }
 
-    // Feature availability
     property bool niriAvailable: false
-
-    Component.onCompleted: {
-        checkNiriAvailability();
-
+    property bool _shuttingDown: false
+    property bool _eventStreamNeedsSync: false
+    property var _pendingMoveTimers: []
+    Component.onCompleted: checkNiriAvailability()
+    Component.onDestruction: {
+        _shuttingDown = true;
+        wsAnchorClearTimer.stop();
+        eventStreamRestartBackoff.stop();
+        eventStreamProcess.running = false;
+        initialDataQuery.running = false;
+        initialOutputsQuery.running = false;
+        initialWindowsQuery.running = false;
+        initialFocusedWindowQuery.running = false;
+        clearPendingMoveTimers();
     }
 
-    // Check if niri is available
     Process {
         id: niriCheck
         command: ["which", "niri"]
         onExited: exitCode => {
+            if (root._shuttingDown)
+                return;
             root.niriAvailable = exitCode === 0;
             if (root.niriAvailable) {
                 eventStreamProcess.running = true;
                 root.loadInitialWorkspaceData();
+            } else {
+                eventStreamRestartBackoff.stop();
+                eventStreamProcess.running = false;
             }
         }
     }
 
     function checkNiriAvailability() {
-        niriCheck.running = true;
+        if (!_shuttingDown && !niriCheck.running)
+            niriCheck.running = true;
     }
 
-    // Load initial workspace data
+    function parseInitialJson(raw, label) {
+        const trimmed = typeof raw === "string" ? raw.trim() : "";
+        if (!trimmed)
+            return null;
+        try {
+            return JSON.parse(trimmed);
+        } catch (e) {
+            console.warn("NiriService: Failed to parse initial " + label + " data:", e);
+            return null;
+        }
+    }
+
     Process {
         id: initialDataQuery
         command: ["niri", "msg", "-j", "workspaces"]
         running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text && text.trim()) {
-                    try {
-                        const workspaces = JSON.parse(text.trim());
-                        WMStateMachine.enqueue(WMStateMachine.evtWorkspacesChanged, {
-                            workspaces: workspaces
-                        });
-                    } catch (e) {
-                        console.warn("NiriService: Failed to parse initial workspace data:", e);
-                    }
-                }
-            }
+        stdout: StdioCollector { id: initialDataStdout }
+        onExited: (exitCode, exitStatus) => {
+            if (root._shuttingDown || !eventStreamProcess.running || exitCode !== 0 || exitStatus !== 0)
+                return;
+            const workspaces = root.parseInitialJson(initialDataStdout.text, "workspace");
+            if (Array.isArray(workspaces))
+                WMStateMachine.enqueue(WMStateMachine.evtWorkspacesChanged, { workspaces: workspaces });
         }
     }
 
-    // Load initial outputs data
     Process {
         id: initialOutputsQuery
         command: ["niri", "msg", "-j", "outputs"]
         running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text && text.trim()) {
-                    try {
-                        const outputsData = JSON.parse(text.trim());
-                        root.handleOutputsChanged(outputsData);
-                    } catch (e) {
-                        console.warn("NiriService: Failed to parse initial outputs data:", e);
-                    }
-                }
-            }
+        stdout: StdioCollector { id: initialOutputsStdout }
+        onExited: (exitCode, exitStatus) => {
+            if (root._shuttingDown || !eventStreamProcess.running || exitCode !== 0 || exitStatus !== 0)
+                return;
+            const outputsData = root.parseInitialJson(initialOutputsStdout.text, "outputs");
+            if (outputsData && typeof outputsData === "object" && !Array.isArray(outputsData))
+                root.handleOutputsChanged(outputsData);
         }
     }
 
-    // Load initial windows data
     Process {
         id: initialWindowsQuery
         command: ["niri", "msg", "-j", "windows"]
         running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text && text.trim()) {
-                    try {
-                        const windowsData = JSON.parse(text.trim());
-                        const payload = Array.isArray(windowsData) ? {
-                            windows: windowsData
-                        } : windowsData;
-                        if (payload && payload.windows) {
-                            WMStateMachine.enqueue(WMStateMachine.evtWindowsChanged, payload);
-                        }
-                    } catch (e) {
-                        console.warn("NiriService: Failed to parse initial windows data:", e);
-                    }
-                }
-            }
+        stdout: StdioCollector { id: initialWindowsStdout }
+        onExited: (exitCode, exitStatus) => {
+            if (root._shuttingDown || !eventStreamProcess.running || exitCode !== 0 || exitStatus !== 0)
+                return;
+            const windowsData = root.parseInitialJson(initialWindowsStdout.text, "windows");
+            const payload = Array.isArray(windowsData) ? { windows: windowsData } : windowsData;
+            if (payload && Array.isArray(payload.windows))
+                WMStateMachine.enqueue(WMStateMachine.evtWindowsChanged, payload);
         }
     }
 
-    // Load initial focused window data
     Process {
         id: initialFocusedWindowQuery
         command: ["niri", "msg", "-j", "focused-window"]
         running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text && text.trim()) {
-                    try {
-                        const focusedData = JSON.parse(text.trim());
-                        if (focusedData && focusedData.id) {
-                            WMStateMachine.enqueue(WMStateMachine.evtWindowFocused, {
-                                id: focusedData.id
-                            });
-                        }
-                    } catch (e) {
-                        console.warn("NiriService: Failed to parse initial focused window data:", e);
-                    }
-                }
-            }
+        stdout: StdioCollector { id: initialFocusedStdout }
+        onExited: (exitCode, exitStatus) => {
+            if (root._shuttingDown || !eventStreamProcess.running || exitCode !== 0 || exitStatus !== 0)
+                return;
+            const focusedData = root.parseInitialJson(initialFocusedStdout.text, "focused window");
+            const id = focusedData && typeof focusedData === "object" ? focusedData.id : null;
+            WMStateMachine.enqueue(WMStateMachine.evtWindowFocused, { id: id !== undefined ? id : null });
         }
     }
 
     function loadInitialWorkspaceData() {
-        initialDataQuery.running = true;
-        initialWindowsQuery.running = true;
-        initialFocusedWindowQuery.running = true;
-        initialOutputsQuery.running = true; // Add this line
+        if (_shuttingDown || !niriAvailable)
+            return;
+        if (!initialDataQuery.running)
+            initialDataQuery.running = true;
+        if (!initialWindowsQuery.running)
+            initialWindowsQuery.running = true;
+        if (!initialFocusedWindowQuery.running)
+            initialFocusedWindowQuery.running = true;
+        if (!initialOutputsQuery.running)
+            initialOutputsQuery.running = true;
     }
 
-    // Event stream restart backoff
-    property int eventStreamRestartAttempts: 0
+    function resetTransientStreamState() {
+        initialOutputsQuery.running = false;
+        inOverview = false;
+        outputs = ({});
+        lastFocusedColumn = -1;
+        scrollDirection = "none";
+    }
 
+    function scheduleEventStreamRestart(reason) {
+        if (_shuttingDown || !niriAvailable || eventStreamRestartBackoff.running)
+            return;
+        resetTransientStreamState();
+        _eventStreamNeedsSync = true;
+        eventStreamRestartAttempts = Math.min(eventStreamRestartAttempts + 1, 10);
+        const delay = Math.min(1000 * Math.pow(2, eventStreamRestartAttempts - 1), 30000);
+        eventStreamRestartBackoff.interval = delay;
+        console.warn("NiriService: Event stream disconnected (" + reason + ") - restarting in", delay, "ms (attempt", eventStreamRestartAttempts + ")");
+        eventStreamRestartBackoff.start();
+    }
+
+    property int eventStreamRestartAttempts: 0
     Timer {
         id: eventStreamRestartBackoff
-        interval: Math.min(1000 * Math.pow(2, root.eventStreamRestartAttempts), 30000)
+        interval: 1000
         repeat: false
         onTriggered: {
-            eventStreamProcess.running = true;
+            if (!root._shuttingDown && root.niriAvailable && !eventStreamProcess.running)
+                eventStreamProcess.running = true;
         }
     }
 
-    // Event stream for real-time updates
     Process {
         id: eventStreamProcess
         command: ["niri", "msg", "-j", "event-stream"]
-        running: false // Will be enabled after niri check
-
+        running: false
         onRunningChanged: {
-            if (running) {
-                root.eventStreamRestartAttempts = 0;
+            if (running && root._eventStreamNeedsSync) {
+                root._eventStreamNeedsSync = false;
+                root.loadInitialWorkspaceData();
+            } else if (!running) {
+                // Quickshell skips onExited when the executable fails to start.
+                root.scheduleEventStreamRestart("stopped");
             }
         }
-
         stdout: SplitParser {
-            onRead: data => {
-                try {
-                    const event = JSON.parse(data.trim());
-                    root.handleNiriEvent(event);
-                } catch (e) {
-                    console.warn("NiriService: Failed to parse event:", data, e);
-                }
-            }
+            onRead: data => root.handleEventStreamLine(data)
         }
-        onExited: exitCode => {
-            if (exitCode !== 0 && root.niriAvailable) {
-                root.eventStreamRestartAttempts++;
-                console.warn("NiriService: Event stream exited with code", exitCode, 
-                    "- restarting in", eventStreamRestartBackoff.interval, "ms (attempt", root.eventStreamRestartAttempts + ")");
-                eventStreamRestartBackoff.start();
-            }
+        onExited: exitCode => root.scheduleEventStreamRestart("exit " + exitCode)
+    }
+
+    function handleEventStreamLine(data) {
+        const trimmed = typeof data === "string" ? data.trim() : "";
+        if (!trimmed)
+            return false;
+        try {
+            const event = JSON.parse(trimmed);
+            if (!event || typeof event !== "object" || Array.isArray(event))
+                return false;
+            root.eventStreamRestartAttempts = 0;
+            root.handleNiriEvent(event);
+            return true;
+        } catch (e) {
+            console.warn("NiriService: Failed to parse event:", trimmed, e);
+            return false;
         }
     }
 
     function handleNiriEvent(event) {
+        if (!event || typeof event !== "object" || Array.isArray(event))
+            return;
         if (event.WorkspacesChanged) {
             WMStateMachine.enqueue(WMStateMachine.evtWorkspacesChanged, event.WorkspacesChanged);
         } else if (event.WorkspaceActivated) {
@@ -256,16 +282,14 @@ Singleton {
             handleKeyboardLayoutsChanged(event.KeyboardLayoutsChanged);
         }
     }
+
     function handleKeyboardLayoutsChanged(data) {
-        if (data && data.keyboard_layouts && data.keyboard_layouts.names && data.keyboard_layouts.names.length > 0) {
-            kbLayoutsArray = data.keyboard_layouts.names;
-            kbLayouts = data.keyboard_layouts.names.join(",");
-            var idx = data.keyboard_layouts.current_idx;
-            if (idx >= 0 && idx < data.keyboard_layouts.names.length) {
-                kbLayoutIndex = idx;
-            } else {
-                kbLayoutIndex = 0;
-            }
+        const names = data?.keyboard_layouts?.names;
+        if (Array.isArray(names) && names.length > 0) {
+            kbLayoutsArray = names;
+            kbLayouts = names.join(",");
+            const idx = data.keyboard_layouts.current_idx;
+            kbLayoutIndex = (typeof idx === "number" && idx >= 0 && idx < names.length) ? idx : 0;
         } else {
             kbLayoutsArray = [];
             kbLayouts = "?";
@@ -274,11 +298,11 @@ Singleton {
     }
 
     function handleOutputsChanged(data) {
-        outputs = data;
+        outputs = (data && typeof data === "object" && !Array.isArray(data)) ? data : ({});
     }
 
     function handleOverviewChanged(data) {
-        inOverview = data.is_open;
+        inOverview = Boolean(data && data.is_open);
     }
 
     function cleanWindowTitle(windowTitle) {
@@ -288,147 +312,58 @@ Singleton {
         return windowTitle;
     }
 
-    // Public API functions
-    function getActiveWorkspaceName() {
-        return WorkspaceModel.focusedWorkspace?.name || "";
-    }
-
-    function getWorkspaceNameByIndex(idx) {
-        return WorkspaceModel.getWorkspaceNameByIndex(idx);
-    }
-
-    function getWorkspaceNameById(id) {
-        return WorkspaceModel.getWorkspaceNameById(id);
-    }
-
-    function getActiveWorkspaceWindows() {
-        return WindowCollectionModel.getWindowsByWorkspaceId(WorkspaceModel.focusedWorkspaceId);
-    }
-
-    function getWindowsByWorkspaceId(wsid) {
-        return WindowCollectionModel.getWindowsByWorkspaceId(wsid);
-    }
-
-    function getWindowsByWorkspaceIndex(index) {
-        return WindowCollectionModel.getWindowsByWorkspaceIndex(index);
-    }
-
-    function switchToWorkspace(workspaceId) {
+    function runAction(...args) {
         if (!niriAvailable)
             return false;
-        Quickshell.execDetached(["niri", "msg", "action", "focus-workspace", workspaceId.toString()]);
+        Quickshell.execDetached(["niri", "msg", "action", ...args]);
         return true;
+    }
+
+    // Public API functions
+    function getActiveWorkspaceName() { return WorkspaceModel.focusedWorkspace?.name || ""; }
+    function getWorkspaceNameByIndex(idx) { return WorkspaceModel.getWorkspaceNameByIndex(idx); }
+    function getWorkspaceNameById(id) { return WorkspaceModel.getWorkspaceNameById(id); }
+    function getActiveWorkspaceWindows() { return WindowCollectionModel.getWindowsByWorkspaceId(WorkspaceModel.focusedWorkspaceId); }
+    function getWindowsByWorkspaceId(wsid) { return WindowCollectionModel.getWindowsByWorkspaceId(wsid); }
+    function getWindowsByWorkspaceIndex(index) { return WindowCollectionModel.getWindowsByWorkspaceIndex(index); }
+
+    function switchToWorkspace(workspaceId) {
+        return (workspaceId !== undefined && workspaceId !== null) ? runAction("focus-workspace", workspaceId.toString()) : false;
     }
 
     function switchToWorkspaceUpDown(string) {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `focus-workspace-${string}`]);
-        return true;
+        return (typeof string === "string" && string.trim()) ? runAction(`focus-workspace-${string.trim()}`) : false;
     }
 
     function toggleWindowFloating(windowId) {
-        if (!niriAvailable)
-            return false;
         const targetId = windowId || ActiveWindowModel.idString;
-        if (!targetId)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `toggle-window-floating`, `--id`, targetId.toString()]);
-        return true;
+        return targetId ? runAction("toggle-window-floating", "--id", targetId.toString()) : false;
     }
 
     function focusWindow(windowID) {
-        if (!niriAvailable)
+        if (!niriAvailable || windowID === undefined || windowID === null || windowID === "")
             return false;
-
-        if (Number(windowID) === Number(ActiveWindowModel.idString) && Config.bar.workspaces.doubleClickToCenter) {
-            centerWindow();
-            return true;
-        }
-
-        Quickshell.execDetached(["niri", "msg", "action", `focus-window`, `--id`, windowID.toString()]);
-        return true;
+        if (Number(windowID) === Number(ActiveWindowModel.idString) && Config.bar.workspaces.doubleClickToCenter)
+            return centerWindow();
+        return runAction("focus-window", "--id", windowID.toString());
     }
 
-    function closeFocusedWindow() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `close-window`]);
-        return true;
-    }
+    function closeFocusedWindow() { return runAction("close-window"); }
 
     function closeWindow(windowId) {
-        if (!niriAvailable)
-            return false;
         const targetId = windowId || ActiveWindowModel.idString;
-        if (!targetId)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `close-window`, `--id`, targetId.toString()]);
-        return true;
+        return targetId ? runAction("close-window", "--id", targetId.toString()) : false;
     }
 
-    function toggleWindowOpacity() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `toggle-window-rule-opacity`]);
-        return true;
-    }
-
-    function expandColumnToAvailable() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `expand-column-to-available-width`]);
-        return true;
-    }
-
-    function centerWindow() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `center-window`]);
-        return true;
-    }
-
-    function screenshotWindow() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `screenshot-window`]);
-        return true;
-    }
-
-    function keyboardShortcutsInhibitWindow() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `toggle-keyboard-shortcuts-inhibit`]);
-        return true;
-    }
-
-    function toggleWindowedFullscreen() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `toggle-windowed-fullscreen`]);
-        return true;
-    }
-
-    function toggleFullscreen() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `fullscreen-window`]);
-        return true;
-    }
-
-    function toggleMaximize() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `maximize-column`]);
-        return true;
-    }
-
-    function toggleOverview() {
-        if (!niriAvailable)
-            return false;
-        Quickshell.execDetached(["niri", "msg", "action", `toggle-overview`]);
-        return true;
-    }
+    function toggleWindowOpacity() { return runAction("toggle-window-rule-opacity"); }
+    function expandColumnToAvailable() { return runAction("expand-column-to-available-width"); }
+    function centerWindow() { return runAction("center-window"); }
+    function screenshotWindow() { return runAction("screenshot-window"); }
+    function keyboardShortcutsInhibitWindow() { return runAction("toggle-keyboard-shortcuts-inhibit"); }
+    function toggleWindowedFullscreen() { return runAction("toggle-windowed-fullscreen"); }
+    function toggleFullscreen() { return runAction("fullscreen-window"); }
+    function toggleMaximize() { return runAction("maximize-column"); }
+    function toggleOverview() { return runAction("toggle-overview"); }
 
     function dispatch(cmd) {
         // Fallback/Placeholder for generic dispatch commands
@@ -443,80 +378,96 @@ Singleton {
     function doScreenTransition(delayMs = 500) {
         if (!niriAvailable)
             return false;
-        Quickshell.execDetached(["niri", "msg", "action", `do-screen-transition -d`, delayMs.toString()]);
+        const safeDelay = Number.isFinite(Number(delayMs)) ? Math.max(0, Math.round(Number(delayMs))) : 500;
+        Quickshell.execDetached(["niri", "msg", "action", "do-screen-transition", "-d", safeDelay.toString()]);
         return true;
     }
 
+    function clearPendingMoveTimers() {
+        const timers = _pendingMoveTimers;
+        _pendingMoveTimers = [];
+        for (let i = 0; i < timers.length; i++) {
+            const t = timers[i];
+            if (t) {
+                t.stop();
+                t.destroy();
+            }
+        }
+    }
+
+    function scheduleMoveTimer(delayMs, callback) {
+        if (_shuttingDown)
+            return;
+        const safeDelay = Number.isFinite(Number(delayMs)) ? Math.max(0, Math.round(Number(delayMs))) : 25;
+        const timer = Qt.createQmlObject('import QtQuick; Timer { interval: ' + safeDelay + '; repeat: false }', root);
+        _pendingMoveTimers.push(timer);
+        timer.triggered.connect(function () {
+            const idx = root._pendingMoveTimers.indexOf(timer);
+            if (idx >= 0)
+                root._pendingMoveTimers.splice(idx, 1);
+            timer.stop();
+            timer.destroy();
+            if (!root._shuttingDown)
+                callback();
+        });
+        timer.start();
+    }
+
     function moveGroupColumnsSequential(curWindowId, windowIds, targetIndex, delayMs) {
-        var i = 0;
-        // toggleOverview();
+        if (!niriAvailable || !Array.isArray(windowIds) || targetIndex === undefined || targetIndex === null)
+            return false;
+        const stepDelay = Number.isFinite(Number(delayMs)) && Number(delayMs) > 0 ? Number(delayMs) : 100;
+        let i = 0;
         function moveNext() {
             if (i >= windowIds.length) {
-                // After all moves, focus curWindowId, hax!
-                var timer = Qt.createQmlObject('import QtQuick 2.0; Timer { interval: ' + (delayMs * (i + 1) || 100) + '; repeat: false }', root);
-                timer.triggered.connect(function () {
-                    timer.stop();
-                    timer.destroy();
-                    // toggleOverview();
-
-                    focusWindow(Number(curWindowId));
-                    i++;
-                });
-                timer.start();
+                if (curWindowId !== undefined && curWindowId !== null && curWindowId !== "") {
+                    scheduleMoveTimer(stepDelay * (i + 1), function () {
+                        root.focusWindow(Number(curWindowId));
+                    });
+                }
                 return;
             }
-
-            var windowId = windowIds[i];
-            var timer = Qt.createQmlObject('import QtQuick 2.0; Timer { interval: ' + (delayMs * (i + 1) || 100) + '; repeat: false }', root);
-            timer.triggered.connect(function () {
-                timer.stop();
-                timer.destroy();
-                Niri.moveColumnToIndexAfterFocus(windowId, targetIndex);
+            const windowId = windowIds[i];
+            scheduleMoveTimer(stepDelay * (i + 1), function () {
+                root.moveColumnToIndexAfterFocus(windowId, targetIndex);
                 i++;
                 moveNext();
             });
-            timer.start();
         }
         moveNext();
+        return true;
     }
 
     function moveColumnToIndexAfterFocus(windowId, index, delayMs = 2) {
-        if (!niriAvailable)
+        if (!niriAvailable || windowId === undefined || windowId === null || index === undefined || index === null)
             return false;
-
         if (Number(windowId) === Number(ActiveWindowModel.idString)) {
-            // Already focused,
             Quickshell.execDetached(["niri", "msg", "action", "move-column-to-index", index.toString()]);
             return true;
         }
-
-        focusWindow(windowId);
-
-        var delay = delayMs !== undefined ? delayMs : 25; // Default to 25ms
-        var timer = Qt.createQmlObject('import QtQuick 2.0; Timer { interval: ' + delay + '; repeat: false }', root);
-        timer.triggered.connect(function () {
-            timer.stop();
-            timer.destroy();
+        if (!focusWindow(windowId))
+            return false;
+        const delay = Number.isFinite(Number(delayMs)) ? Math.max(0, Number(delayMs)) : 25;
+        scheduleMoveTimer(delay, function () {
             Quickshell.execDetached(["niri", "msg", "action", "move-column-to-index", index.toString()]);
         });
-        timer.start();
         return true;
     }
 
     function moveColumnToIndex(windowId, index) {
-        if (!niriAvailable)
+        if (!niriAvailable || index === undefined || index === null)
             return false;
         if (focusWindow(windowId)) {
-            Quickshell.execDetached(["niri", "msg", "action", `move-column-to-index`, index.toString()]);
+            Quickshell.execDetached(["niri", "msg", "action", "move-column-to-index", index.toString()]);
             return true;
         }
-        return true;
+        return false;
     }
 
     function moveWindowToWorkspace(workspaceId) {
-        if (!niriAvailable)
+        if (!niriAvailable || workspaceId === undefined || workspaceId === null)
             return false;
-        Quickshell.execDetached(["niri", "msg", "action", `move-window-to-workspace`, workspaceId.toString()]);
+        Quickshell.execDetached(["niri", "msg", "action", "move-window-to-workspace", workspaceId.toString()]);
         return true;
     }
 

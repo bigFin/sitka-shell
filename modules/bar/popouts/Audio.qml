@@ -4,6 +4,7 @@ import qs.components
 import qs.components.controls
 import qs.services
 import "../../../config"
+import "../../utilities/glassInk.mjs" as GlassInk
 import Quickshell
 import Quickshell.Services.Pipewire
 import QtQuick
@@ -15,6 +16,9 @@ Item {
 
     required property var wrapper
     property bool outputOnly: false
+    property bool glassSurface: false
+    readonly property var glassInk: GlassInk.exposedInk(root.glassSurface, Colours.light)
+    readonly property color labelInk: glassInk?.primary ?? Colours.palette.m3onSurface
     readonly property bool hasOutput: !!Audio.sink?.ready && !!Audio.sink?.audio
     signal revealControl(Item control)
 
@@ -52,6 +56,7 @@ Item {
         StyledText {
             Layout.bottomMargin: Config.appearance.spacing.small / 2
             text: qsTr("Output device")
+            color: root.labelInk
             font.weight: 500
         }
 
@@ -71,6 +76,7 @@ Item {
                 checked: Audio.sink?.id === (modelData?.id ?? -1)
                 onClicked: Audio.setAudioSink(modelData)
                 text: modelData?.description || modelData?.name || qsTr("Unknown output")
+                opacity: enabled ? 1 : (root.glassSurface ? 0.65 : 0.5)
                 onActiveFocusChanged: if (activeFocus && root.outputOnly) root.revealControl(this)
                 FocusRing { visible: root.outputOnly && control.visualFocus }
                 Keys.onTabPressed: event => root.navigate(event, control, 1)
@@ -83,6 +89,7 @@ Item {
             Layout.bottomMargin: Config.appearance.spacing.small / 2
             visible: !root.outputOnly
             text: qsTr("Input device")
+            color: root.labelInk
             font.weight: 500
         }
 
@@ -104,6 +111,7 @@ Item {
             Layout.bottomMargin: Config.appearance.spacing.small / 2
             text: root.outputOnly && !root.hasOutput ? qsTr("No active output")
                 : qsTr("Volume (%1)").arg(Audio.muted ? qsTr("Muted") : `${Math.round(Audio.volume * 100)}%`)
+            color: root.glassSurface && Audio.muted ? Colours.palette.m3error : root.labelInk
             Accessible.role: Accessible.StaticText
             Accessible.name: text
             font.weight: 500
@@ -138,6 +146,36 @@ Item {
                 onActiveFocusChanged: if (activeFocus && root.outputOnly) root.revealControl(this)
                 onMoved: Audio.setVolume(value)
 
+                background: Item {
+                    StyledRect {
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.left: parent.left
+                        anchors.topMargin: slider.implicitHeight / 3
+                        anchors.bottomMargin: slider.implicitHeight / 3
+                        implicitWidth: Math.max(0, slider.handle.x - slider.implicitHeight / 6)
+                        color: root.glassSurface && Audio.muted ? Colours.palette.m3error : Colours.interactionInk
+                        radius: Config.appearance.rounding.full
+                        topRightRadius: slider.implicitHeight / 15
+                        bottomRightRadius: slider.implicitHeight / 15
+                    }
+                    StyledRect {
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.right: parent.right
+                        anchors.topMargin: slider.implicitHeight / 3
+                        anchors.bottomMargin: slider.implicitHeight / 3
+                        implicitWidth: Math.max(0, parent.width - slider.handle.x - slider.handle.implicitWidth - slider.implicitHeight / 6)
+                        dithered: !root.glassSurface
+                        color: root.glassSurface
+                            ? Qt.alpha(Colours.light ? "#202624" : Colours.palette.m3onSurface, Colours.light ? 0.22 : 0.26)
+                            : Colours.tPalette.m3surfaceContainer
+                        radius: Config.appearance.rounding.full
+                        topLeftRadius: slider.implicitHeight / 15
+                        bottomLeftRadius: slider.implicitHeight / 15
+                    }
+                }
+
                 FocusRing { visible: root.outputOnly && slider.activeFocus }
                 Behavior on value {
                     enabled: !root.outputOnly
@@ -157,13 +195,13 @@ Item {
             onClicked: if (root.hasOutput) Audio.sink.audio.muted = !Audio.muted
             onActiveFocusChanged: if (activeFocus) root.revealControl(this)
             background: StyledRect {
-                color: Colours.palette.m3primaryContainer
+                color: root.glassSurface && Audio.muted ? Colours.palette.m3errorContainer : Colours.palette.m3primaryContainer
                 radius: Config.appearance.rounding.small
                 FocusRing { visible: mute.visualFocus }
             }
             contentItem: StyledText {
                 text: mute.text
-                color: Colours.palette.m3onPrimaryContainer
+                color: root.glassSurface && Audio.muted ? Colours.palette.m3onErrorContainer : Colours.palette.m3onPrimaryContainer
                 opacity: mute.enabled ? 1 : 0.5
             }
         }
@@ -211,7 +249,7 @@ Item {
     component FocusRing: Rectangle {
         anchors.fill: parent
         color: "transparent"
-        border.color: Colours.palette.m3onSurface
+        border.color: root.labelInk
         border.width: 1
         radius: Config.appearance.rounding.small
     }

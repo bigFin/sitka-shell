@@ -11,6 +11,8 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
     write('glassInk.mjs', read('modules/utilities/glassInk.mjs'));
 
     write('LoadReadings.qml', read('modules/bar/LoadReadings.qml').replace(/^import qs\.\S+$/gm, ''));
+    write('effectsDraft.mjs', read('utils/scripts/effectsDraft.mjs'));
+    write('VfdWell.qml', read('components/effects/VfdWell.qml').replace(/^import qs\.\S+$/gm, ''));
     write('dashboardData.js', read('utils/scripts/dashboardData.js'));
     write('InlineVolume.qml', read('modules/bar/InlineVolume.qml').replace(/^import qs\.services$/gm, ''));
 
@@ -47,6 +49,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
             function switchToWorkspace(target) { clicked = target }`,
         WorkspaceModel: 'property int count: 3; function getWorkspacesForOutput(name) { return Array.from({length:count}, (_,i) => ({id:i+8, name:"", is_active:i===0})) }',
         Time: 'property date date: new Date(); function format(fmt) { return fmt.includes("ddd") ? "Mon, Jan 2" : "12:00" }',
+        Effects: 'property string vfdPreset: "off"; property var vfdValues: ({}); readonly property bool vfdEnabled: vfdPreset !== "off"',
         SystemUsage: `property int cpuRefs; property int memoryRefs; property int gpuRefs; property real gpuPerc; property var gpuState: ({available:false,stale:false}); property real cpuPerc: 0; property real memPerc: 0.75
             property var cpuState: ({available:false,stale:false}); property var memoryState: ({available:true,stale:true})
             function addRef(domain) { adjust(String(domain), 1) }
@@ -67,7 +70,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
         function addCodexView() { codexRefs++ }
         function removeCodexView() { codexRefs-- }`;
     write('qmldir', [
-        ...['TopBar', 'LoadReadings', 'TopBarKey', 'OptionalBarKey', 'QuickSettingsKey', 'InlineVolume', 'WeeklyDial', 'BatteryGauge', 'QuotaIcon', 'QuotaKey', 'QuotaKeyMark', 'QuotaTracks', 'SpeakerMark', 'BarConfig', 'StyledText', 'MaterialIcon', 'StyledRect', 'IconImage'].map(name => `${name} 1.0 ${name}.qml`),
+        ...['TopBar', 'LoadReadings', 'VfdWell', 'TopBarKey', 'OptionalBarKey', 'QuickSettingsKey', 'InlineVolume', 'WeeklyDial', 'BatteryGauge', 'QuotaIcon', 'QuotaKey', 'QuotaKeyMark', 'QuotaTracks', 'SpeakerMark', 'BarConfig', 'StyledText', 'MaterialIcon', 'StyledRect', 'IconImage'].map(name => `${name} 1.0 ${name}.qml`),
         ...Object.keys(doubles).map(name => `singleton ${name} 1.0 ${name}.qml`),
     ].join('\n'));
     for (const [name, body] of Object.entries(doubles)) write(name + '.qml', `pragma Singleton\nimport QtQuick\nQtObject { ${body} }`);

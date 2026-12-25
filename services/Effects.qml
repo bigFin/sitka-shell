@@ -13,6 +13,11 @@ Singleton {
     readonly property string livingGlassPreset: appliedState.effects.livingGlass.preset
     readonly property var livingGlassValues: appliedState.effects.livingGlass.values
     readonly property bool livingGlassEnabled: livingGlassPreset !== "off"
+    readonly property var vfdState: EffectsDraft.resolveVfdState(appliedState)
+    readonly property string vfdPreset: vfdState.preset
+    readonly property var vfdValues: vfdState.values
+    readonly property bool vfdEnabled: vfdState.enabled
+    readonly property var vfdUniforms: EffectsDraft.resolveVfdUniforms(vfdPreset, vfdValues)
 
     function parseSaved(raw: string): var {
         if (!raw || !raw.trim())
@@ -35,11 +40,9 @@ Singleton {
     function apply(snapshot: var): var {
         const source = snapshot && typeof snapshot === "object" ? snapshot : {};
         const baseEffects = appliedState && appliedState.effects ? appliedState.effects : {};
-        const mergedEffects = {};
-        for (const key of Object.keys(baseEffects)) {
-            if (key !== "livingGlass")
-                mergedEffects[key] = baseEffects[key];
-        }
+        const mergedEffects = Object.create(null);
+        for (const key of Object.keys(baseEffects))
+            mergedEffects[key] = baseEffects[key];
         if (source.effects && typeof source.effects === "object") {
             for (const key of Object.keys(source.effects))
                 mergedEffects[key] = source.effects[key];
@@ -71,6 +74,22 @@ Singleton {
         return EffectsDraft.createEffectsDraft(appliedState);
     }
 
+    function setVfdPreset(id: string): bool {
+        const draft = createDraft();
+        if (!draft.selectVfdPreset(id))
+            return false;
+        persist(draft.apply());
+        return true;
+    }
+
+    function resetVfd(): bool {
+        const draft = createDraft();
+        if (!draft.resetVfd())
+            return false;
+        persist(draft.apply());
+        return true;
+    }
+
     FileView {
         id: stateFile
         path: `${Paths.state}/effects.json`
@@ -90,6 +109,11 @@ Singleton {
         function isEnabled(): bool { return root.livingGlassEnabled; }
         function reset(): bool { return root.resetLivingGlass(); }
         function disable(): bool { return root.setLivingGlassPreset("off"); }
+        function getVfdPreset(): string { return root.vfdPreset; }
+        function setVfdPreset(id: string): bool { return root.setVfdPreset(id); }
+        function isVfdEnabled(): bool { return root.vfdEnabled; }
+        function resetVfd(): bool { return root.resetVfd(); }
+        function disableVfd(): bool { return root.setVfdPreset("off"); }
         function getState(): string { return JSON.stringify(root.appliedState); }
     }
 }

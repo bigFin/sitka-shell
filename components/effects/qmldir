@@ -10,5 +10,8 @@ ElevationGlow 1.0 ElevationGlow.qml
 Elevation 1.0 Elevation.qml
 InnerBorder 1.0 InnerBorder.qml
 LivingGlassShelf 1.0 LivingGlassShelf.qml
+LivingGlassPlate 1.0 LivingGlassPlate.qml
+WallpaperTextureHub 1.0 WallpaperTextureHub.qml
+VfdWell 1.0 VfdWell.qml
 ShellShader 1.0 ShellShader.qml
 SitkaTree 1.0 SitkaTree.qml

@@ -31,7 +31,7 @@ test('Sun launcher supporting text uses ink, not the outline or primary label ro
     assert.match(colours, /sunMaterial: themeName === "SunWorkstation" \|\| graphite/);
     assert.match(colours, /launcherSecondaryText: sunMaterial \? palette\.m3onSurfaceVariant : palette\.m3outline/);
     for (const item of ['AppItem', 'ActionItem'])
-        assert.match(read(`modules/launcher/items/${item}.qml`), /color: Colours\.launcherSecondaryText/);
+        assert.match(read(`modules/launcher/items/${item}.qml`), /color: (?:root\.exposedInk\?\.secondary \?\? )?Colours\.launcherSecondaryText/);
     assert.match(read('modules/launcher/Content.qml'), /placeholderTextColor: Colours\.launcherSecondaryText/);
 });
 

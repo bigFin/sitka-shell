@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import qs.components
+import qs.components.effects
 import qs.services
 import qs.utils
 import "../../config"
@@ -297,6 +298,16 @@ StyledRect {
         }
     }
 
+    VfdWell {
+        id: clockVfd
+        x: rightGroup.x + clock.x - 5
+        anchors.verticalCenter: parent.verticalCenter
+        width: clock.width + 10
+        height: Math.min(root.height - 6, clock.height + 6)
+        active: Effects.vfdEnabled && clock.visible
+        activity: 0.85
+    }
+
     Row {
         id: rightGroup
         anchors.right: parent.right
@@ -394,14 +405,14 @@ StyledRect {
                 text: Time.format("ddd, MMM d")
                 font.family: Config.appearance.font.family.mono
                 font.pointSize: 10
-                color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
+                color: Effects.vfdEnabled ? clockVfd.dimColor : (root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant)
             }
             StyledText {
                 text: Time.format(Config.services.useTwelveHourClock ? "hh:mm AP" : "HH:mm")
                 font.family: dateText.font.family
                 font.pointSize: dateText.font.pointSize
                 font.bold: true
-                color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
+                color: Effects.vfdEnabled ? clockVfd.phosphorColor : (root.shelfInk?.primary ?? Colours.palette.m3onSurface)
             }
         }
         QuickSettingsKey {

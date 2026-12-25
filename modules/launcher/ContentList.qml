@@ -7,6 +7,7 @@ import qs.utils
 import Quickshell
 import QtQuick
 import QtQuick.Controls
+import "../utilities/glassInk.mjs" as GlassInk
 
 Item {
     id: root
@@ -17,6 +18,8 @@ Item {
     required property TextField search
     required property int padding
     required property int rounding
+    property bool glassSurface: false
+    readonly property var glassInk: GlassInk.exposedInk(glassSurface, Colours.light)
 
     readonly property bool showWallpapers: search.text.startsWith(`${Config.launcher.actionPrefix}wallpaper `)
     readonly property Item currentList: showWallpapers ? wallpaperList.item : appList.item
@@ -84,6 +87,7 @@ Item {
         anchors.right: parent.right
 
         sourceComponent: AppList {
+            property bool glassSurface: root.glassSurface
             search: root.search
             visibilities: root.visibilities
         }
@@ -100,6 +104,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
 
         sourceComponent: WallpaperList {
+            property bool glassSurface: root.glassSurface
             search: root.search
             visibilities: root.visibilities
             panels: root.panels
@@ -125,7 +130,7 @@ Item {
 
         MaterialIcon {
             text: root.state === "wallpapers" ? "wallpaper_slideshow" : "manage_search"
-            color: Colours.palette.m3onSurfaceVariant
+            color: root.glassInk?.secondary ?? Colours.palette.m3onSurfaceVariant
             font.pointSize: Config.appearance.font.size.extraLarge
 
             anchors.verticalCenter: parent.verticalCenter
@@ -137,7 +142,7 @@ Item {
             StyledText {
                 id: emptyTitle
                 text: root.state === "wallpapers" ? qsTr("No wallpapers found") : qsTr("No results")
-                color: Colours.palette.m3onSurfaceVariant
+                color: root.glassInk?.primary ?? Colours.palette.m3onSurfaceVariant
                 font.pointSize: Config.appearance.font.size.larger
                 font.weight: 500
             }
@@ -145,7 +150,7 @@ Item {
             StyledText {
                 id: emptyHint
                 text: root.state === "wallpapers" && Wallpapers.list.length === 0 ? qsTr("Try putting some wallpapers in %1").arg(Paths.shortenHome(Paths.wallsdir)) : qsTr("Try searching for something else")
-                color: Colours.palette.m3onSurfaceVariant
+                color: root.glassInk?.secondary ?? Colours.palette.m3onSurfaceVariant
                 font.pointSize: Config.appearance.font.size.normal
             }
         }

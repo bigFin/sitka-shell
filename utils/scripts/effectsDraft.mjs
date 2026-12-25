@@ -47,6 +47,21 @@ export const LIVING_GLASS_PRESETS = Object.freeze({
     }),
 });
 
+function vfdPreset(id, label, phosphorRgb, wellRgb, accentRgb, defaults) {
+    return Object.freeze({ id, label, enabled: true, phosphorRgb: Object.freeze(phosphorRgb),
+        wellRgb: Object.freeze(wellRgb), accentRgb: Object.freeze(accentRgb), defaults: Object.freeze(defaults) });
+}
+
+export const VFD_PRESETS = Object.freeze({
+    off: LIVING_GLASS_PRESETS.off,
+    noritakeCyan: vfdPreset("noritakeCyan", "Noritake Cyan",
+        [0.38, 0.95, 0.84], [0.035, 0.068, 0.068], [0.68, 1.0, 0.94], { glow: 0.56, grid: 0.44, ghost: 0.28 }),
+    jadePhosphor: vfdPreset("jadePhosphor", "Jade Phosphor",
+        [0.54, 0.92, 0.74], [0.042, 0.074, 0.062], [0.80, 0.98, 0.86], { glow: 0.48, grid: 0.38, ghost: 0.24 }),
+    amberAvionics: vfdPreset("amberAvionics", "Amber Avionics",
+        [1.0, 0.72, 0.28], [0.075, 0.052, 0.032], [1.0, 0.88, 0.58], { glow: 0.54, grid: 0.42, ghost: 0.26 }),
+});
+
 export const EFFECT_CATALOG = Object.freeze({
     livingGlass: Object.freeze({
         id: "livingGlass",
@@ -61,6 +76,18 @@ export const EFFECT_CATALOG = Object.freeze({
             Object.freeze({ key: "edgeLight", label: "Edge light", min: 0.0, max: 1.0, step: 0.02, default: 0.48 }),
         ]),
     }),
+    vfd: Object.freeze({
+        id: "vfd",
+        label: "VFD Instruments",
+        slot: "instruments",
+        input: "readout",
+        presets: Object.freeze(Object.keys(VFD_PRESETS)),
+        parameters: Object.freeze([
+            Object.freeze({ key: "glow", label: "Phosphor glow", min: 0, max: 1, step: 0.02, default: 0.56 }),
+            Object.freeze({ key: "grid", label: "Anode mesh", min: 0, max: 1, step: 0.02, default: 0.44 }),
+            Object.freeze({ key: "ghost", label: "Unlit segments", min: 0, max: 1, step: 0.02, default: 0.28 }),
+        ]),
+    }),
 });
 
 const ENABLED_PRESETS = EFFECT_CATALOG.livingGlass.presets.filter(id => LIVING_GLASS_PRESETS[id].enabled);
@@ -69,6 +96,9 @@ for (const p of EFFECT_CATALOG.livingGlass.parameters) paramMap[p.key] = p;
 const PARAM_BY_KEY = Object.freeze(paramMap);
 const isValidPresetId = id => typeof id === "string" && hasOwn(LIVING_GLASS_PRESETS, id);
 const isEnabledPresetId = id => isValidPresetId(id) && LIVING_GLASS_PRESETS[id].enabled;
+const isVfdPresetId = id => typeof id === "string" && hasOwn(VFD_PRESETS, id);
+const vfdParameters = EFFECT_CATALOG.vfd.parameters;
+const vfdEnabledIds = EFFECT_CATALOG.vfd.presets.filter(id => VFD_PRESETS[id].enabled);
 
 // Light themes use warm vellum and a dusty-rose rim for dark foreground ink.
 const VELLUM_BAR = Object.freeze([0.98, 0.93, 0.87]);
@@ -86,15 +116,50 @@ function cleanParameter(param, rawValue, presetDefault) {
     return roundTo(Math.max(param.min, Math.min(param.max, stepped)), 8);
 }
 
-function cleanPresetValues(presetId, rawValues) {
-    const preset = LIVING_GLASS_PRESETS[presetId];
+function cleanPresetValues(presetId, rawValues, presets = LIVING_GLASS_PRESETS, parameters = EFFECT_CATALOG.livingGlass.parameters) {
+    const preset = presets[presetId];
     const source = isPlainObject(rawValues) ? rawValues : null;
     const out = {};
-    for (const param of EFFECT_CATALOG.livingGlass.parameters) {
+    for (const param of parameters) {
         const raw = source && hasOwn(source, param.key) ? source[param.key] : undefined;
         out[param.key] = cleanParameter(param, raw, preset.defaults[param.key]);
     }
     return out;
+}
+
+function cleanVfdValues(id, source) {
+    return VFD_PRESETS[id].enabled ? cleanPresetValues(id, source, VFD_PRESETS, vfdParameters) : {};
+}
+
+function canonicalVfd(saved) {
+    const raw = saved?.effects?.vfd;
+    const preset = isPlainObject(raw) && isVfdPresetId(raw.preset) ? raw.preset : "off";
+    const presets = {};
+    for (const id of vfdEnabledIds) {
+        const stored = raw?.presets;
+        const source = hasOwn(stored, id) && isPlainObject(stored[id]) ? stored[id] : id === preset ? raw.values : null;
+        presets[id] = cleanVfdValues(id, source);
+    }
+    return { preset, values: Object.assign({}, presets[preset]), presets };
+}
+
+export function resolveVfdState(saved) {
+    const { preset, values } = canonicalVfd(saved);
+    return { preset, values, enabled: VFD_PRESETS[preset].enabled };
+}
+
+const rgbHex = rgb => "#" + rgb.map(n => Math.round(n * 255).toString(16).padStart(2, "0")).join("");
+
+export function resolveVfdUniforms(presetId, values) {
+    const preset = isVfdPresetId(presetId) ? VFD_PRESETS[presetId] : VFD_PRESETS.off;
+    const { phosphorRgb = [0, 0, 0], wellRgb = [0, 0, 0], accentRgb = [0, 0, 0] } = preset;
+    const { glow = 0, grid = 0, ghost = 0 } = cleanVfdValues(preset.id, values);
+    const ghostRgb = wellRgb.map((channel, i) => channel + (phosphorRgb[i] - channel) * ghost * 0.42);
+    return {
+        enabled: preset.enabled, preset: preset.id, phosphorRgb, wellRgb, accentRgb,
+        phosphorColor: rgbHex(phosphorRgb), wellColor: rgbHex(wellRgb),
+        ghostColor: rgbHex(ghostRgb), accentColor: rgbHex(accentRgb), glow, grid, ghost,
+    };
 }
 
 function canonicalizeState(saved) {
@@ -184,6 +249,12 @@ export function resolveLivingGlassUniforms(presetId, values, options = {}) {
 export function createEffectsDraft(saved = {}) {
     let committed = canonicalizeState(saved);
     let working = canonicalizeState(committed);
+    // Keep the raw VFD namespace intact until this draft actually changes VFD.
+    let committedVfd = canonicalVfd(committed);
+    let vfd = cloneJson(committedVfd);
+    let replaceLegacyOff = false;
+    const isVfdDirty = () => replaceLegacyOff || JSON.stringify(vfd) !== JSON.stringify(committedVfd);
+    const isLivingGlassDirty = () => !sameLivingGlass(working.effects.livingGlass, committed.effects.livingGlass);
 
     return {
         selectPreset(id) {
@@ -210,12 +281,43 @@ export function createEffectsDraft(saved = {}) {
             lg.values = Object.assign({}, lg.presets[lg.preset]);
             return true;
         },
+        selectVfdPreset(id) {
+            if (!isVfdPresetId(id)) return false;
+            replaceLegacyOff = id === "off" && hasOwn(committed.effects, "vfd")
+                && !isVfdPresetId(committed.effects.vfd?.preset);
+            vfd.preset = id;
+            vfd.values = Object.assign({}, vfd.presets[id]);
+            return true;
+        },
+        adjustVfd(key, value) {
+            if (!VFD_PRESETS[vfd.preset].enabled || !vfdParameters.some(param => param.key === key)
+                || typeof value !== "number" || !Number.isFinite(value)) return false;
+            vfd.presets[vfd.preset] = cleanVfdValues(vfd.preset, Object.assign({}, vfd.values, { [key]: value }));
+            vfd.values = Object.assign({}, vfd.presets[vfd.preset]);
+            return true;
+        },
+        resetVfd() {
+            if (!VFD_PRESETS[vfd.preset].enabled) return false;
+            vfd.presets[vfd.preset] = cleanVfdValues(vfd.preset, null);
+            vfd.values = Object.assign({}, vfd.presets[vfd.preset]);
+            return true;
+        },
+        previewVfd() {
+            return { preset: vfd.preset, enabled: VFD_PRESETS[vfd.preset].enabled, values: Object.assign({}, vfd.values) };
+        },
+        isVfdDirty,
+        isLivingGlassDirty,
         cancel() {
             working = canonicalizeState(committed);
+            vfd = cloneJson(committedVfd);
+            replaceLegacyOff = false;
         },
         apply() {
+            if (isVfdDirty()) working.effects.vfd = cloneJson(vfd);
             committed = canonicalizeState(working);
             working = canonicalizeState(committed);
+            committedVfd = cloneJson(vfd);
+            replaceLegacyOff = false;
             return canonicalizeState(committed);
         },
         preview() {
@@ -227,7 +329,7 @@ export function createEffectsDraft(saved = {}) {
             return canonicalizeState(committed);
         },
         isDirty() {
-            return !sameLivingGlass(working.effects.livingGlass, committed.effects.livingGlass);
+            return isLivingGlassDirty() || isVfdDirty();
         },
     };
 }

@@ -128,16 +128,75 @@ for card in /sys/class/drm/card[0-9]*; do
 done | awk -F'|' '!seen[\$6]++ {print \$0}'
 "
 
+    property bool _shuttingDown: false
+    Component.onDestruction: {
+        _shuttingDown = true;
+        metricsUpdateTimer.stop();
+        processUpdateTimer.stop();
+        gpuUpdateTimer.stop();
+        systemUpdateTimer.stop();
+        metricsStatsProcess.running = false;
+        processStatsProcess.running = false;
+        systemStatsProcess.running = false;
+        gpuDetectProcess._callback = null;
+        nvidiaStatsProcess._callback = null;
+        gpuDetectProcess.running = false;
+        nvidiaStatsProcess.running = false;
+    }
+
+    function resetMetricBaselines() {
+        lastCpuStats = null;
+        lastPerCoreStats = null;
+        lastNetworkStats = null;
+        lastDiskStats = null;
+    }
+
+    onMetricsActiveChanged: {
+        if (!metricsActive) {
+            resetMetricBaselines();
+            metricsStatsProcess.running = false;
+            metricsUpdating = false;
+        }
+    }
+    onProcessesActiveChanged: {
+        if (!processesActive) {
+            processStatsProcess.running = false;
+            processUpdating = false;
+        }
+    }
+    onSystemActiveChanged: {
+        if (!systemActive) {
+            systemStatsProcess.running = false;
+            systemUpdating = false;
+        }
+    }
+    onGpuActiveChanged: {
+        if (!gpuActive) {
+            gpuDetectProcess._callback = null;
+            nvidiaStatsProcess._callback = null;
+            gpuDetectProcess.running = false;
+            nvidiaStatsProcess.running = false;
+            gpuUpdating = false;
+        }
+    }
+
     Process {
         id: gpuDetectProcess
         property var _callback: null
         command: ["sh", "-c", root.gpuDetectScript]
         running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (typeof gpuDetectProcess._callback === "function") {
-                    gpuDetectProcess._callback(text);
-                }
+        stdout: StdioCollector { id: gpuDetectStdout }
+        onExited: (exitCode, exitStatus) => {
+            const cb = gpuDetectProcess._callback;
+            gpuDetectProcess._callback = null;
+            if (typeof cb === "function")
+                cb((exitCode === 0 && exitStatus === 0) ? gpuDetectStdout.text : "");
+        }
+        onRunningChanged: {
+            if (!running && typeof gpuDetectProcess._callback === "function") {
+                const cb = gpuDetectProcess._callback;
+                gpuDetectProcess._callback = null;
+                cb("");
             }
         }
     }
@@ -147,16 +206,22 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
         property var _callback: null
         command: []
         running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (typeof nvidiaStatsProcess._callback === "function") {
-                    nvidiaStatsProcess._callback(text);
-                }
+        stdout: StdioCollector { id: nvidiaStatsStdout }
+        onExited: (exitCode, exitStatus) => {
+            const cb = nvidiaStatsProcess._callback;
+            nvidiaStatsProcess._callback = null;
+            if (typeof cb === "function")
+                cb((exitCode === 0 && exitStatus === 0) ? nvidiaStatsStdout.text : "");
+        }
+        onRunningChanged: {
+            if (!running && typeof nvidiaStatsProcess._callback === "function") {
+                const cb = nvidiaStatsProcess._callback;
+                nvidiaStatsProcess._callback = null;
+                cb("");
             }
         }
     }
 
-    // Helper: Find first matching file for a glob pattern (for hwmon)
     function findFirstMatchingFile(pattern) {
         try {
             let files = Quickshell.ls(pattern);
@@ -166,20 +231,23 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
         return "";
     }
 
+    function _finiteOrNull(val) {
+        return Number.isFinite(val) ? val : null;
+    }
+
     function detectGpus(callback) {
         gpuDetectProcess._callback = function (output) {
-            let lines = output.trim().split("\n");
-            let detected = [];
-            for (let line of lines) {
-                let [card, type, vendor, device, name, pciid] = line.split("|");
-                detected.push({
-                    card,
-                    type,
-                    vendor,
-                    device,
-                    name,
-                    pciid
-                });
+            const raw = typeof output === "string" ? output.trim() : "";
+            const detected = [];
+            if (raw) {
+                for (const line of raw.split("\n")) {
+                    const trimmed = line.trim();
+                    if (!trimmed)
+                        continue;
+                    const [card, type, vendor, device, name, pciid] = trimmed.split("|");
+                    if (card && type)
+                        detected.push({ card, type, vendor, device, name, pciid });
+                }
             }
             callback(detected);
         };
@@ -187,133 +255,76 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
     }
 
     function updateGpuStats() {
-        if (gpuUpdating)
+        if (!gpuActive || gpuUpdating || IdleService.isIdle || _shuttingDown)
             return;
-
         gpuUpdating = true;
         gpuPollCount++;
         detectGpus(function (gpuList) {
-            let pending = gpuList.length;
-            let results = [];
-            if (pending === 0) {
-                gpus = [];
-                gpuSerial++;
-                gpuUpdating = false;
+            if (root._shuttingDown || !root.gpuActive) {
+                root.gpuUpdating = false;
                 return;
             }
-            for (let i = 0; i < gpuList.length; i++) {
-                let gpu = gpuList[i];
-                if (gpu.type === "NVIDIA") {
-                    nvidiaStatsProcess._callback = function (text) {
-                        let parts = text.trim().split(",");
-                        if (parts.length >= 5) {
-                            results.push({
-                                vendor: "NVIDIA",
-                                name: parts[2].trim(),
-                                usage: parseFloat(parts[0]),
-                                temperature: parseInt(parts[1], 10),
-                                memoryUsed: parseInt(parts[3], 10),
-                                memoryTotal: parseInt(parts[4], 10),
-                                card: gpu.card
-                            });
-                        } else {
-                            results.push({
-                                vendor: "NVIDIA",
-                                name: "NVIDIA GPU",
-                                usage: null,
-                                temperature: null,
-                                memoryUsed: null,
-                                memoryTotal: null,
-                                card: gpu.card
-                            });
-                        }
-                        pending--;
-                        if (pending === 0) {
-                            gpus = results;
-                            gpuSerial++;
-                            gpuUpdating = false;
-                        }
-                    };
-                    nvidiaStatsProcess.command = ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu,name,memory.used,memory.total", "--format=csv,noheader,nounits", "-i", String(i)];
-                    nvidiaStatsProcess.running = true;
-                } else if (gpu.type === "INTEL") {
-                    // i915/xe expose no unprivileged sysfs utilization counter
-                    // (gpu_busy_percent is AMDGPU-only); whole-GPU load needs
-                    // intel_gpu_top or perf, so usage stays null by design.
-                    // Temperature reuses the standard hwmon pattern.
-                    let intelTemp = null;
-                    const intelHwmonGlob = "/sys/class/drm/" + gpu.card + "/device/hwmon/hwmon*/temp1_input";
-                    const intelTempPath = findFirstMatchingFile(intelHwmonGlob);
-                    try {
-                        if (intelTempPath)
-                            intelTemp = parseInt(Quickshell.readFile(intelTempPath).trim(), 10) / 1000;
-                    } catch (e) {}
-                    if (isNaN(intelTemp))
-                        intelTemp = null;
-                    results.push({
-                        vendor: "Intel",
-                        name: gpu.name || "Intel GPU",
-                        usage: null,
-                        temperature: intelTemp,
-                        memoryUsed: null,
-                        memoryTotal: null,
-                        card: gpu.card
-                    });
-                    pending--;
-                    if (pending === 0) {
-                        gpus = results;
-                        gpuSerial++;
-                        gpuUpdating = false;
-                    }
-                } else if (gpu.type === "GENERIC") {
-                    let usage = null;
-                    let temp = null;
-                    try {
-                        usage = parseInt(Quickshell.readFile("/sys/class/drm/" + gpu.card + "/device/gpu_busy_percent").trim(), 10);
-                    } catch (e) {}
-                    if (isNaN(usage))
-                        usage = null;
-                    let hwmonGlob = "/sys/class/drm/" + gpu.card + "/device/hwmon/hwmon*/temp1_input";
-                    let tempPath = findFirstMatchingFile(hwmonGlob);
-                    try {
-                        if (tempPath)
-                            temp = parseInt(Quickshell.readFile(tempPath).trim(), 10) / 1000;
-                    } catch (e) {}
-                    if (isNaN(temp))
-                        temp = null;
-                    results.push({
-                        vendor: "GENERIC",
-                        name: gpu.name || "Generic GPU",
-                        usage: usage,
-                        temperature: temp,
-                        memoryUsed: null,
-                        memoryTotal: null,
-                        card: gpu.card
-                    });
-                    pending--;
-                    if (pending === 0) {
-                        gpus = results;
-                        gpuSerial++;
-                        gpuUpdating = false;
-                    }
-                } else {
-                    results.push({
-                        vendor: "UNKNOWN",
-                        name: gpu.name || "Unknown GPU",
-                        usage: null,
-                        temperature: null,
-                        memoryUsed: null,
-                        memoryTotal: null,
-                        card: gpu.card
-                    });
-                    pending--;
-                    if (pending === 0) {
-                        gpus = results;
-                        gpuSerial++;
-                        gpuUpdating = false;
+            const results = [];
+            let idx = 0;
+            function finish() {
+                root.gpus = results;
+                root.gpuSerial++;
+                root.gpuUpdating = false;
+            }
+            function step() {
+                while (idx < gpuList.length) {
+                    const curIdx = idx++;
+                    const gpu = gpuList[curIdx];
+                    if (gpu.type === "NVIDIA") {
+                        nvidiaStatsProcess._callback = function (text) {
+                            const parts = typeof text === "string" ? text.trim().split(",") : [];
+                            if (parts.length >= 5) {
+                                results.push({
+                                    vendor: "NVIDIA",
+                                    name: parts[2].trim() || "NVIDIA GPU",
+                                    usage: root._finiteOrNull(parseFloat(parts[0])),
+                                    temperature: root._finiteOrNull(parseInt(parts[1], 10)),
+                                    memoryUsed: root._finiteOrNull(parseInt(parts[3], 10)),
+                                    memoryTotal: root._finiteOrNull(parseInt(parts[4], 10)),
+                                    card: gpu.card
+                                });
+                            } else {
+                                results.push({ vendor: "NVIDIA", name: "NVIDIA GPU", usage: null, temperature: null, memoryUsed: null, memoryTotal: null, card: gpu.card });
+                            }
+                            if (!root._shuttingDown && root.gpuActive)
+                                Qt.callLater(step);
+                            else
+                                root.gpuUpdating = false;
+                        };
+                        nvidiaStatsProcess.command = ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu,name,memory.used,memory.total", "--format=csv,noheader,nounits", "-i", String(curIdx)];
+                        nvidiaStatsProcess.running = true;
+                        return;
+                    } else if (gpu.type === "INTEL") {
+                        let intelTemp = null;
+                        const intelTempPath = findFirstMatchingFile("/sys/class/drm/" + gpu.card + "/device/hwmon/hwmon*/temp1_input");
+                        try {
+                            if (intelTempPath)
+                                intelTemp = root._finiteOrNull(parseInt(Quickshell.readFile(intelTempPath).trim(), 10) / 1000);
+                        } catch (e) {}
+                        results.push({ vendor: "Intel", name: gpu.name || "Intel GPU", usage: null, temperature: intelTemp, memoryUsed: null, memoryTotal: null, card: gpu.card });
+                    } else if (gpu.type === "GENERIC") {
+                        let usage = null, temp = null;
+                        try {
+                            usage = root._finiteOrNull(parseInt(Quickshell.readFile("/sys/class/drm/" + gpu.card + "/device/gpu_busy_percent").trim(), 10));
+                        } catch (e) {}
+                        const tempPath = findFirstMatchingFile("/sys/class/drm/" + gpu.card + "/device/hwmon/hwmon*/temp1_input");
+                        try {
+                            if (tempPath)
+                                temp = root._finiteOrNull(parseInt(Quickshell.readFile(tempPath).trim(), 10) / 1000);
+                        } catch (e) {}
+                        results.push({ vendor: "GENERIC", name: gpu.name || "Generic GPU", usage: usage, temperature: temp, memoryUsed: null, memoryTotal: null, card: gpu.card });
+                    } else {
+                        results.push({ vendor: "UNKNOWN", name: gpu.name || "Unknown GPU", usage: null, temperature: null, memoryUsed: null, memoryTotal: null, card: gpu.card });
                     }
                 }
+                finish();
             }
+            step();
         });
     }
 
@@ -392,7 +403,7 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
     }
 
     function updateMetricsStats(): void {
-        if (!metricsActive || metricsUpdating || IdleService.isIdle)
+        if (!metricsActive || metricsUpdating || IdleService.isIdle || _shuttingDown)
             return;
         metricsUpdating = true;
         metricsPollCount++;
@@ -400,7 +411,7 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
     }
 
     function updateProcessStats(): void {
-        if (!processesActive || processUpdating || IdleService.isIdle)
+        if (!processesActive || processUpdating || IdleService.isIdle || _shuttingDown)
             return;
         processUpdating = true;
         processPollCount++;
@@ -408,7 +419,7 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
     }
 
     function updateSystemStats(): void {
-        if (!systemActive || systemUpdating || IdleService.isIdle)
+        if (!systemActive || systemUpdating || IdleService.isIdle || _shuttingDown)
             return;
         systemUpdating = true;
         systemPollCount++;
@@ -432,215 +443,174 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
     }
 
     function sortProcessesInPlace() {
-        if (processes.length === 0)
+        if (!Array.isArray(processes) || processes.length === 0)
             return;
-
         const sortedProcesses = [...processes];
-
         sortedProcesses.sort((a, b) => {
             let aVal, bVal;
-
             switch (sortBy) {
             case "cpu":
-                aVal = parseFloat(a.cpu) || 0;
-                bVal = parseFloat(b.cpu) || 0;
+                aVal = parseFloat(a?.cpu) || 0;
+                bVal = parseFloat(b?.cpu) || 0;
                 break;
             case "memory":
-                aVal = parseFloat(a.memoryPercent) || 0;
-                bVal = parseFloat(b.memoryPercent) || 0;
+                aVal = parseFloat(a?.memoryPercent) || 0;
+                bVal = parseFloat(b?.memoryPercent) || 0;
                 break;
             case "name":
-                aVal = a.command || "";
-                bVal = b.command || "";
+                aVal = String(a?.command || "");
+                bVal = String(b?.command || "");
                 break;
             case "pid":
-                aVal = parseInt(a.pid) || 0;
-                bVal = parseInt(b.pid) || 0;
+                aVal = parseInt(a?.pid, 10) || 0;
+                bVal = parseInt(b?.pid, 10) || 0;
                 break;
             default:
-                aVal = parseFloat(a.cpu) || 0;
-                bVal = parseFloat(b.cpu) || 0;
+                aVal = parseFloat(a?.cpu) || 0;
+                bVal = parseFloat(b?.cpu) || 0;
             }
-
-            if (typeof aVal === "string") {
-                return sortDescending ? bVal.localeCompare(aVal) : aVal.localeCompare(bVal);
-            } else {
-                return sortDescending ? bVal - aVal : aVal - bVal;
-            }
+            return typeof aVal === "string" ? (sortDescending ? bVal.localeCompare(aVal) : aVal.localeCompare(bVal)) : (sortDescending ? bVal - aVal : aVal - bVal);
         });
-
         processes = sortedProcesses;
     }
 
     function killProcess(pid) {
-        if (pid > 0) {
+        if (pid > 0)
             Quickshell.execDetached("kill", [pid.toString()]);
-        }
     }
 
     function addToHistory(array, value) {
+        if (!Array.isArray(array) || !Number.isFinite(value) || historySize <= 0)
+            return;
         array.push(value);
-        if (array.length > historySize)
+        while (array.length > historySize)
             array.shift();
     }
 
     function calculateCpuUsage(currentStats, lastStats) {
-        return ShellParse.calculateCpuUsage(currentStats, lastStats);
+        const usage = ShellParse.calculateCpuUsage(currentStats, lastStats);
+        return Number.isFinite(usage) ? usage : 0;
     }
 
     function parseUnifiedStats(text, source: string): bool {
         function num(x) {
-            return (typeof x === "number" && !isNaN(x)) ? x : 0;
+            return (typeof x === "number" && Number.isFinite(x)) ? x : 0;
         }
-
         let data;
         try {
             data = JSON.parse(text);
         } catch (error) {
-            console.error("SysMonitorService: Failed to parse JSON:", error, "Raw text:", text.slice(0, 300));
+            console.error("SysMonitorService: Failed to parse JSON:", error, "Raw text:", typeof text === "string" ? text.slice(0, 300) : "");
             return false;
         }
+        if (!data || typeof data !== "object" || Array.isArray(data))
+            return false;
 
-        if (data.memory) {
+        if (data.memory && typeof data.memory === "object") {
             const m = data.memory;
-            totalMemoryKB = num(m.total);
-            const free = num(m.free);
-            const buf = num(m.buffers);
-            const cached = num(m.cached);
-            const shared = num(m.shared);
-            usedMemoryKB = totalMemoryKB - free - buf - cached;
-            totalSwapKB = num(m.swaptotal);
-            usedSwapKB = num(m.swaptotal) - num(m.swapfree);
+            totalMemoryKB = Math.max(0, num(m.total));
+            const free = Math.max(0, num(m.free));
+            const buf = Math.max(0, num(m.buffers));
+            const cached = Math.max(0, num(m.cached));
+            usedMemoryKB = Math.max(0, totalMemoryKB - free - buf - cached);
+            totalSwapKB = Math.max(0, num(m.swaptotal));
+            usedSwapKB = Math.max(0, totalSwapKB - Math.max(0, num(m.swapfree)));
             totalMemoryMB = totalMemoryKB / 1024;
             usedMemoryMB = usedMemoryKB / 1024;
-            freeMemoryMB = (totalMemoryKB - usedMemoryKB) / 1024;
-            availableMemoryMB = num(m.available) ? num(m.available) / 1024 : (free + buf + cached) / 1024;
-            memoryUsage = totalMemoryKB > 0 ? (usedMemoryKB / totalMemoryKB) * 100 : 0;
+            freeMemoryMB = Math.max(0, totalMemoryKB - usedMemoryKB) / 1024;
+            availableMemoryMB = num(m.available) > 0 ? num(m.available) / 1024 : (free + buf + cached) / 1024;
+            memoryUsage = totalMemoryKB > 0 ? Math.max(0, Math.min(100, (usedMemoryKB / totalMemoryKB) * 100)) : 0;
         }
 
-        if (data.cpu) {
-            cpuCores = data.cpu.count || 1;
-            cpuCount = data.cpu.count || 1;
-            cpuModel = data.cpu.model || "";
-            cpuFrequency = data.cpu.frequency || 0;
-            cpuTemperature = data.cpu.temperature || 0;
+        if (data.cpu && typeof data.cpu === "object") {
+            const safeCount = Math.max(1, num(data.cpu.count) || 1);
+            cpuCores = safeCount;
+            cpuCount = safeCount;
+            cpuModel = typeof data.cpu.model === "string" ? data.cpu.model : "";
+            cpuFrequency = num(data.cpu.frequency);
+            cpuTemperature = num(data.cpu.temperature);
 
-            if (data.cpu.total && data.cpu.total.length >= 8) {
-                const currentStats = data.cpu.total;
-                const usage = calculateCpuUsage(currentStats, lastCpuStats);
+            if (Array.isArray(data.cpu.total) && data.cpu.total.length >= 8) {
+                const usage = calculateCpuUsage(data.cpu.total, lastCpuStats);
                 cpuUsage = usage;
                 totalCpuUsage = usage;
-                lastCpuStats = [...currentStats];
+                lastCpuStats = [...data.cpu.total];
             }
-
-            if (data.cpu.cores) {
+            if (Array.isArray(data.cpu.cores)) {
                 const coreUsages = [];
                 for (let i = 0; i < data.cpu.cores.length; i++) {
                     const currentCoreStats = data.cpu.cores[i];
-                    if (currentCoreStats && currentCoreStats.length >= 8) {
-                        let lastCoreStats = null;
-                        if (lastPerCoreStats && lastPerCoreStats[i]) {
-                            lastCoreStats = lastPerCoreStats[i];
-                        }
-
-                        const usage = calculateCpuUsage(currentCoreStats, lastCoreStats);
-                        coreUsages.push(usage);
+                    if (Array.isArray(currentCoreStats) && currentCoreStats.length >= 8) {
+                        const lastCoreStats = (lastPerCoreStats && Array.isArray(lastPerCoreStats[i])) ? lastPerCoreStats[i] : null;
+                        coreUsages.push(calculateCpuUsage(currentCoreStats, lastCoreStats));
                     }
                 }
-
                 if (JSON.stringify(perCoreCpuUsage) !== JSON.stringify(coreUsages)) {
-                    // Store previous values before updating current ones
                     perCoreCpuUsagePrev = [...perCoreCpuUsage];
                     perCoreCpuUsage = coreUsages;
                 }
-
-                lastPerCoreStats = data.cpu.cores.map(core => [...core]);
+                lastPerCoreStats = data.cpu.cores.map(core => Array.isArray(core) ? [...core] : null);
             }
         }
 
-        if (data.network) {
-            let totalRx = 0;
-            let totalTx = 0;
+        const timeDiff = updateInterval > 0 ? updateInterval / 1000 : 0;
+        if (Array.isArray(data.network)) {
+            let totalRx = 0, totalTx = 0;
             for (const iface of data.network) {
-                totalRx += iface.rx;
-                totalTx += iface.tx;
+                totalRx += Math.max(0, num(iface?.rx));
+                totalTx += Math.max(0, num(iface?.tx));
             }
-            if (lastNetworkStats) {
-                const timeDiff = updateInterval / 1000;
-                const rxDiff = totalRx - lastNetworkStats.rx;
-                const txDiff = totalTx - lastNetworkStats.tx;
-                networkRxRate = Math.max(0, rxDiff / timeDiff);
-                networkTxRate = Math.max(0, txDiff / timeDiff);
+            if (lastNetworkStats && timeDiff > 0) {
+                networkRxRate = Math.max(0, (totalRx - lastNetworkStats.rx) / timeDiff);
+                networkTxRate = Math.max(0, (totalTx - lastNetworkStats.tx) / timeDiff);
                 addToHistory(networkHistory.rx, networkRxRate / 1024);
                 addToHistory(networkHistory.tx, networkTxRate / 1024);
             }
-            lastNetworkStats = {
-                "rx": totalRx,
-                "tx": totalTx
-            };
+            lastNetworkStats = { "rx": totalRx, "tx": totalTx };
         }
 
-        if (data.disk) {
-            let totalRead = 0;
-            let totalWrite = 0;
+        if (Array.isArray(data.disk)) {
+            let totalRead = 0, totalWrite = 0;
             for (const disk of data.disk) {
-                totalRead += disk.read * 512;
-                totalWrite += disk.write * 512;
+                totalRead += Math.max(0, num(disk?.read)) * 512;
+                totalWrite += Math.max(0, num(disk?.write)) * 512;
             }
-            if (lastDiskStats) {
-                const timeDiff = updateInterval / 1000;
-                const readDiff = totalRead - lastDiskStats.read;
-                const writeDiff = totalWrite - lastDiskStats.write;
-                diskReadRate = Math.max(0, readDiff / timeDiff);
-                diskWriteRate = Math.max(0, writeDiff / timeDiff);
+            if (lastDiskStats && timeDiff > 0) {
+                diskReadRate = Math.max(0, (totalRead - lastDiskStats.read) / timeDiff);
+                diskWriteRate = Math.max(0, (totalWrite - lastDiskStats.write) / timeDiff);
                 addToHistory(diskHistory.read, diskReadRate / (1024 * 1024));
                 addToHistory(diskHistory.write, diskWriteRate / (1024 * 1024));
             }
-            lastDiskStats = {
-                "read": totalRead,
-                "write": totalWrite
-            };
+            lastDiskStats = { "read": totalRead, "write": totalWrite };
         }
 
-        if (data.processes) {
-            processes = ShellParse.buildProcessRows(data.processes);
+        if (Array.isArray(data.processes)) {
+            processes = ShellParse.buildProcessRows(data.processes.filter(p => p && typeof p === "object" && typeof p.command === "string"));
             sortProcessesInPlace();
         }
-
-        if (data.system) {
+        if (data.system && typeof data.system === "object") {
             kernelVersion = data.system.kernel || "";
             distribution = data.system.distro || "";
             hostname = data.system.hostname || "";
             architecture = data.system.arch || "";
             loadAverage = data.system.loadavg || "";
-            processCount = data.system.processes || 0;
-            threadCount = data.system.threads || 0;
+            processCount = num(data.system.processes);
+            threadCount = num(data.system.threads);
             bootTime = data.system.boottime || "";
             motherboard = data.system.motherboard || "";
             biosVersion = data.system.bios || "";
         }
-
-        if (data.diskmounts) {
+        if (Array.isArray(data.diskmounts))
             diskMounts = data.diskmounts;
-        }
-
         if (source === "metrics") {
             addToHistory(cpuHistory, cpuUsage);
             addToHistory(memoryHistory, memoryUsage);
         }
-
         switch (source) {
-        case "metrics":
-            metricsSerial++;
-            break;
-        case "processes":
-            processSerial++;
-            break;
-        case "system":
-            systemSerial++;
-            break;
+        case "metrics": metricsSerial++; break;
+        case "processes": processSerial++; break;
+        case "system": systemSerial++; break;
         }
-
         return true;
     }
 
@@ -662,8 +632,8 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
 
     Timer {
         id: metricsUpdateTimer
-        interval: root.updateInterval
-        running: root.metricsActive && !IdleService.isIdle
+        interval: Math.max(100, root.updateInterval)
+        running: Boolean(root.metricsActive && !IdleService.isIdle && !root._shuttingDown)
         repeat: true
         triggeredOnStart: true
         onTriggered: root.updateMetricsStats()
@@ -671,8 +641,8 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
 
     Timer {
         id: processUpdateTimer
-        interval: root.updateInterval
-        running: root.processesActive && !IdleService.isIdle
+        interval: Math.max(100, root.updateInterval)
+        running: Boolean(root.processesActive && !IdleService.isIdle && !root._shuttingDown)
         repeat: true
         triggeredOnStart: true
         onTriggered: root.updateProcessStats()
@@ -680,8 +650,8 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
 
     Timer {
         id: gpuUpdateTimer
-        interval: root.updateInterval
-        running: root.gpuActive && !IdleService.isIdle
+        interval: Math.max(100, root.updateInterval)
+        running: Boolean(root.gpuActive && !IdleService.isIdle && !root._shuttingDown)
         repeat: true
         triggeredOnStart: true
         onTriggered: root.updateGpuStats()
@@ -689,8 +659,8 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
 
     Timer {
         id: systemUpdateTimer
-        interval: root.systemUpdateInterval
-        running: root.systemActive && !IdleService.isIdle
+        interval: Math.max(1000, root.systemUpdateInterval)
+        running: Boolean(root.systemActive && !IdleService.isIdle && !root._shuttingDown)
         repeat: true
         triggeredOnStart: true
         onTriggered: root.updateSystemStats()
@@ -699,8 +669,18 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
     Connections {
         target: IdleService
         function onIdleChanged(idle) {
-            if (!idle)
+            if (idle) {
+                root.resetMetricBaselines();
+                metricsStatsProcess.running = false;
+                processStatsProcess.running = false;
+                systemStatsProcess.running = false;
+                gpuDetectProcess._callback = null;
+                nvidiaStatsProcess._callback = null;
+                gpuDetectProcess.running = false;
+                nvidiaStatsProcess.running = false;
+            } else {
                 root.updateAllStats();
+            }
         }
     }
 
@@ -740,12 +720,13 @@ if want metrics; then
        "$MT" "$MF" "$MA" "$BU" "$CA" "$SH" "$ST" "$SF"
 
     emit_comma
-    cpu_count=$(nproc)
+    cpu_count=$(nproc || echo 1)
     cpu_model=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//' | json_escape || echo 'Unknown')
-    cpu_freq=$(awk -F: '/cpu MHz/{gsub(/ /,"",$2);print $2;exit}' /proc/cpuinfo || echo 0)
+    cpu_freq=$(awk -F: '/cpu MHz/{gsub(/ /,"",$2);v=$2;exit} END{print (v==""?0:v)}' /proc/cpuinfo || echo 0)
     cpu_temp=$(if [ -r /sys/class/thermal/thermal_zone0/temp ]; then
              awk '{printf "%.1f",$1/1000}' /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 0
            else echo 0; fi)
+    [ -n "$cpu_temp" ] || cpu_temp=0
 
     printf '"cpu":{"count":%d,"model":"%s","frequency":%s,"temperature":%s,' \\
        "$cpu_count" "$cpu_model" "$cpu_freq" "$cpu_temp"
@@ -874,59 +855,61 @@ printf "}\\n"`
     }
 
     function parseStatsOutput(output: string, source: string): bool {
-        if (!output.trim())
+        if (typeof output !== "string" || !output.trim())
             return false;
-
         const fullText = output.trim();
+        const firstBraceIndex = fullText.indexOf('{');
         const lastBraceIndex = fullText.lastIndexOf('}');
-        if (lastBraceIndex === -1) {
+        if (firstBraceIndex === -1 || lastBraceIndex < firstBraceIndex) {
             console.error("SysMonitorService: No JSON object found in output.", fullText);
             return false;
         }
-        const jsonText = fullText.substring(0, lastBraceIndex + 1);
-        return root.parseUnifiedStats(jsonText, source);
+        return root.parseUnifiedStats(fullText.substring(firstBraceIndex, lastBraceIndex + 1), source);
     }
 
     Process {
         id: metricsStatsProcess
         command: root.statsCommand("metrics")
         running: false
-        onExited: exitCode => {
-            if (exitCode !== 0)
+        stdout: StdioCollector { id: metricsStdout }
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0 && exitStatus === 0 && !root._shuttingDown)
+                root.parseStatsOutput(metricsStdout.text, "metrics");
+            else if (exitCode !== 0)
                 console.warn("Metrics stats process failed with exit code:", exitCode);
             root.metricsUpdating = false;
         }
-        stdout: StdioCollector {
-            onStreamFinished: root.parseStatsOutput(text, "metrics")
-        }
+        onRunningChanged: if (!running) root.metricsUpdating = false
     }
 
     Process {
         id: processStatsProcess
         command: root.statsCommand("processes")
         running: false
-        onExited: exitCode => {
-            if (exitCode !== 0)
+        stdout: StdioCollector { id: processStdout }
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0 && exitStatus === 0 && !root._shuttingDown)
+                root.parseStatsOutput(processStdout.text, "processes");
+            else if (exitCode !== 0)
                 console.warn("Process stats process failed with exit code:", exitCode);
             root.processUpdating = false;
         }
-        stdout: StdioCollector {
-            onStreamFinished: root.parseStatsOutput(text, "processes")
-        }
+        onRunningChanged: if (!running) root.processUpdating = false
     }
 
     Process {
         id: systemStatsProcess
         command: root.statsCommand("system")
         running: false
-        onExited: exitCode => {
-            if (exitCode !== 0)
+        stdout: StdioCollector { id: systemStdout }
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0 && exitStatus === 0 && !root._shuttingDown)
+                root.parseStatsOutput(systemStdout.text, "system");
+            else if (exitCode !== 0)
                 console.warn("System stats process failed with exit code:", exitCode);
             root.systemUpdating = false;
         }
-        stdout: StdioCollector {
-            onStreamFinished: root.parseStatsOutput(text, "system")
-        }
+        onRunningChanged: if (!running) root.systemUpdating = false
     }
 
     function debug() {

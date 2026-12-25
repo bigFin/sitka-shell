@@ -14,6 +14,12 @@ Item {
 
     required property Panels panels
     required property Item bar
+    property var textureHub: null
+    property size viewSize: Qt.size(width, height)
+    property bool glassActive: false
+    property string glassPreset: "off"
+    property var glassValues: ({})
+    property bool isDarkTheme: true
 
     anchors.fill: parent
     anchors.margins: Config.border.thickness
@@ -39,6 +45,13 @@ Item {
         y: (root.height - wrapper.height) / 2
         width: wrapper.width
         height: wrapper.height
+        textureHub: root.textureHub
+        viewSize: root.viewSize
+        surfaceOrigin: Qt.point(root.x + x, root.y + y)
+        glassActive: root.glassActive
+        glassPreset: root.glassPreset
+        glassValues: root.glassValues
+        isDarkTheme: root.isDarkTheme
     }
 
     Notifications.Background {

@@ -32,6 +32,7 @@ public:
         , m_fileInfo(QFileInfo(path))
         , m_path(path)
         , m_relativePath(relativePath)
+        , m_isImage(false)
         , m_isImageInitialised(false)
         , m_mimeTypeInitialised(false) {}
 
@@ -105,6 +106,7 @@ public:
         connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &FileSystemModel::watchDirIfRecursive);
         connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &FileSystemModel::updateEntriesForDir);
     }
+    ~FileSystemModel() override;
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
@@ -142,7 +144,13 @@ private:
     QDir m_dir;
     QFileSystemWatcher m_watcher;
     QList<FileSystemEntry*> m_entries;
-    QHash<QString, QFuture<QPair<QSet<QString>, QSet<QString>>>> m_futures;
+    QHash<quint64, QFuture<QPair<QSet<QString>, QSet<QString>>>> m_futures;
+    QHash<QString, quint64> m_latestScanForDir;
+    QHash<quint64, QFuture<QStringList>> m_watchFutures;
+
+    quint64 m_generation = 0;
+    quint64 m_nextScanId = 1;
+    quint64 m_nextWatchId = 1;
 
     QString m_path;
     bool m_recursive;
@@ -150,6 +158,7 @@ private:
     bool m_showHidden;
     Filter m_filter;
 
+    void cancelAndWaitAllFutures();
     void watchDirIfRecursive(const QString& path);
     void update();
     void updateWatcher();

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import qs.components
+import qs.components.effects
 import qs.services
 import QtQuick
 import QtQuick.Controls as Controls
@@ -58,11 +59,19 @@ Row {
         Accessible.role: Accessible.StaticText
         Accessible.name: !known ? qsTr("%1 unavailable").arg(title)
             : (sample.stale ? qsTr("%1 %2% stale") : qsTr("%1 %2%")).arg(title).arg(precise)
+        Loader {
+            id: well
+            anchors.fill: parent
+            anchors.leftMargin: -3
+            anchors.rightMargin: -3
+            active: Effects.vfdEnabled && visible
+            sourceComponent: VfdWell { radius: 4; activity: reading.known && !reading.sample.stale ? reading.fraction : 0 }
+        }
         StyledText {
             id: caption
             text: reading.text
             font: root.labelFont
-            color: root.captionInk
+            color: well.item ? (reading.known && !reading.sample.stale ? well.item.phosphorColor : well.item.dimColor) : root.captionInk
             Accessible.ignored: true
         }
         Rectangle {
@@ -70,11 +79,11 @@ Row {
             width: parent.width
             height: 2
             visible: reading.known && !reading.sample.stale
-            color: Colours.jade ? Colours.palette.m3secondaryContainer : Colours.palette.m3outline
+            color: well.item?.ghostColor ?? (Colours.jade ? Colours.palette.m3secondaryContainer : Colours.palette.m3outline)
             Rectangle {
                 width: reading.fraction > 0 ? Math.max(1, Math.round(parent.width * reading.fraction)) : 0
                 height: parent.height
-                color: Colours.palette.m3primary
+                color: well.item?.phosphorColor ?? Colours.palette.m3primary
             }
         }
         HoverHandler { id: hover }

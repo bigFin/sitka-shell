@@ -14,6 +14,7 @@ Item {
     required property var wrapper
     required property PersistentProperties visibilities
     required property var panels
+    property bool glassSurface: false
 
     readonly property int padding: Config.appearance.padding.large
     readonly property int rounding: Config.appearance.rounding.large
@@ -43,6 +44,7 @@ Item {
             search: search
             padding: root.padding
             rounding: root.rounding
+            glassSurface: root.glassSurface
         }
     }
 

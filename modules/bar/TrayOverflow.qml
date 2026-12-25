@@ -1,8 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import qs.components
+import qs.components.effects
 import qs.services
 import "../../config"
+import "../utilities/glassInk.mjs" as GlassInk
 import "popouts" as Popouts
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
@@ -14,6 +16,15 @@ StyledRect {
 
     required property real availableHeight
     required property real availableWidth
+    property var textureHub: null
+    property size viewSize: Qt.size(width, height)
+    property point surfaceOrigin: Qt.point(x, y)
+    property bool glassActive: false
+    property string glassPreset: "off"
+    property var glassValues: ({})
+    property bool isDarkTheme: true
+    readonly property alias glassRendering: glass.rendering
+    readonly property var glassInk: GlassInk.exposedInk(glass.rendering, Colours.light)
     signal dismissed()
 
     // A menu handle belongs to one SNI instance, not its current row or app ID.
@@ -42,12 +53,32 @@ StyledRect {
     readonly property int rowHeight: Math.max(32, heading.implicitHeight + pad)
     implicitWidth: Math.min(availableWidth, Config.bar.sizes.trayMenuWidth + 4 * pad)
     implicitHeight: Math.min(availableHeight, heading.height + 3 * pad + (showingMenu ? menuLoader.implicitHeight : Math.min(8, rows.count) * rowHeight))
-    color: Colours.tPalette.m3surfaceContainer
+    color: glass.rendering ? "transparent" : Colours.tPalette.m3surfaceContainer
+    dithered: !glass.rendering
+    enableFillets: !glass.rendering
+    border.width: glass.rendering ? 1 : 0
+    border.color: glass.rendering ? Qt.alpha(Colours.palette.m3outlineVariant, 0.35) : "transparent"
     radius: Config.appearance.rounding.normal
     focus: true
     Keys.onEscapePressed: dismissed()
     Keys.onPressed: event => {
         if (showingMenu && menuLoader.item?.handleKey(event.key)) event.accepted = true;
+    }
+
+    LivingGlassPlate {
+        id: glass
+        anchors.fill: parent
+        z: -1
+        active: root.glassActive && root.visible && root.width > 0 && root.height > 0
+        textureHub: root.textureHub
+        viewSize: root.viewSize
+        surfaceOrigin: root.surfaceOrigin
+        dockEdge: "top"
+        shoulderWidth: 0
+        cornerRadius: root.radius
+        preset: root.glassPreset
+        values: root.glassValues
+        isDarkTheme: root.isDarkTheme
     }
 
     function activate(item: SystemTrayItem, button: int): void {
@@ -68,6 +99,7 @@ StyledRect {
         id: heading
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: root.pad }
         text: root.showingMenu ? (root.selected?.title || root.selected?.id || qsTr("Tray menu")) : qsTr("System tray")
+        color: root.glassInk?.primary ?? Colours.palette.m3onSurface
         font.bold: true
         elide: Text.ElideRight
     }
@@ -102,9 +134,13 @@ StyledRect {
             Rectangle {
                 anchors.fill: parent
                 radius: Config.appearance.rounding.small
-                color: row.containsMouse ? Colours.palette.m3surfaceContainerHigh : "transparent"
+                color: row.containsMouse
+                    ? (root.glassRendering
+                        ? Qt.alpha(Colours.light ? "#202624" : Colours.palette.m3onSurface, Colours.light ? 0.12 : 0.14)
+                        : Colours.palette.m3surfaceContainerHigh)
+                    : "transparent"
                 border.width: row.ListView.isCurrentItem && rows.activeFocus ? 1 : 0
-                border.color: Colours.palette.m3onSurface
+                border.color: root.glassInk?.primary ?? Colours.palette.m3onSurface
             }
             IconImage {
                 id: icon
@@ -117,6 +153,7 @@ StyledRect {
             StyledText {
                 id: title
                 anchors { left: icon.right; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.pad }
+                color: root.glassInk?.primary ?? Colours.palette.m3onSurface
                 text: row.modelData?.title || row.modelData?.tooltipTitle || row.modelData?.id || qsTr("Tray item")
                 elide: Text.ElideRight
             }
@@ -137,6 +174,8 @@ StyledRect {
             sourceComponent: Popouts.TrayMenu {
                 keyboardNavigation: true
                 trayItem: root.selected.menu
+                glassSurface: root.glassRendering
+                glassInk: root.glassInk
                 onDismissed: root.dismissed()
             }
         }

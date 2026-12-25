@@ -10,6 +10,7 @@ FocusScope {
 
     required property PersistentProperties visibilities
     required property var panels
+    property bool glassSurface: false
 
     property real buttressSize: (visibilities.launcher && Config.launcher.enabled) ? Config.appearance.fillet.large : 0
     Behavior on buttressSize {
@@ -62,5 +63,6 @@ FocusScope {
         wrapper: root
         visibilities: root.visibilities
         panels: root.panels
+        glassSurface: root.glassSurface
     }
 }

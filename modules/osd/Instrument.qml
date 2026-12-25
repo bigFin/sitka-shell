@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import qs.services
 import qs.components.controls
+import qs.components.effects
 import "../../config"
 import QtQuick
 import QtQuick.Controls
@@ -29,6 +30,7 @@ Slider {
     readonly property color rimInk: Colours.jade || Colours.roseVellumActive
         ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHighest
     readonly property color emptyInk: Colours.roseVellumActive ? Colours.palette.m3outlineVariant : rimInk
+    readonly property var vfdInk: vfdWell.item
 
     implicitWidth: Config.osd.sizes.sliderWidth
     implicitHeight: Config.osd.sizes.sliderHeight
@@ -60,8 +62,16 @@ Slider {
     background: Rectangle {
         color: root.bezel
         radius: 2
-        border.color: root.visualFocus ? root.accent : root.rimInk
+        border.color: root.visualFocus ? (root.vfdInk?.accentColor ?? root.accent) : root.rimInk
         clip: true
+
+        Loader {
+            id: vfdWell
+            anchors.fill: parent
+            anchors.margins: 1
+            active: Effects.vfdEnabled && visible
+            sourceComponent: VfdWell { activity: root.muted ? 0 : root.level }
+        }
 
         Text {
             id: symbol
@@ -75,7 +85,8 @@ Slider {
             verticalAlignment: Text.AlignVCenter
             font.family: Config.appearance.font.family.material
             font.pixelSize: Math.max(8, Math.min(height, width))
-            color: !root.hasReading ? Colours.palette.m3onSurfaceVariant
+            color: root.vfdInk ? (!root.hasReading || root.muted ? root.vfdInk.dimColor : root.vfdInk.accentColor)
+                : !root.hasReading ? Colours.palette.m3onSurfaceVariant
                 : root.muted ? Colours.palette.m3error : Colours.jade ? root.accent : root.ink
             text: root.glyph
             Accessible.ignored: true
@@ -96,7 +107,7 @@ Slider {
             font.weight: Font.DemiBold
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 7
-            color: root.ink
+            color: root.vfdInk?.phosphorColor ?? root.ink
             text: root.readout
             Accessible.ignored: true
         }
@@ -127,14 +138,14 @@ Slider {
                     y: scaleWell.height - upperEdge
                     width: Math.max(0, scaleWell.width - 2 * x)
                     height: upperEdge - lowerEdge - 2
-                    color: root.emptyInk
+                    color: root.vfdInk?.ghostColor ?? root.emptyInk
 
                     Rectangle {
                         objectName: `osdFill${slot.index}`
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: slot.fraction > 0 ? Math.max(1, Math.round(parent.height * slot.fraction)) : 0
-                        color: root.signalInk
+                        color: root.vfdInk?.phosphorColor ?? root.signalInk
 
                         // A one-pixel datum sits inside the last lit cell, not over the next one.
                         Rectangle {
@@ -142,7 +153,7 @@ Slider {
                             width: parent.width
                             height: 1
                             visible: parent.height > 1 && slot.index === Math.ceil(scaleWell.fillLevel * scaleWell.slots) - 1
-                            color: root.accent
+                            color: root.vfdInk?.accentColor ?? root.accent
                         }
                     }
                 }
@@ -162,7 +173,7 @@ Slider {
             font.weight: Font.DemiBold
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 7
-            color: Colours.palette.m3error
+            color: root.vfdInk?.accentColor ?? Colours.palette.m3error
             text: qsTr("Mute")
             Accessible.ignored: true
         }

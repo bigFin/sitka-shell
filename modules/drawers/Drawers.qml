@@ -146,11 +146,19 @@ Variants {
                         anchors.topMargin: bar.topInset
 
                         Launcher.Background {
+                            id: launcherBg
                             wrapper: panels.launcher
                             x: (opaqueDrawerSurface.width - wrapper.width) / 2
                             y: opaqueDrawerSurface.height - wrapper.height
                             width: wrapper.width
                             height: wrapper.height
+                            textureHub: wallpaperHub
+                            viewSize: wallpaperHub.viewSize
+                            surfaceOrigin: Qt.point(opaqueDrawerSurface.x + x, opaqueDrawerSurface.y + y)
+                            glassActive: Effects.livingGlassEnabled
+                            glassPreset: Effects.livingGlassPreset
+                            glassValues: Effects.livingGlassValues
+                            isDarkTheme: !Colours.light
                         }
                     }
 
@@ -167,6 +175,13 @@ Variants {
                             x: opaqueDrawerSurface.x + (opaqueDrawerSurface.width - wrapper.width) / 2
                             width: wrapper.width
                             height: wrapper.height
+                            textureHub: wallpaperHub
+                            viewSize: wallpaperHub.viewSize
+                            surfaceOrigin: Qt.point(x, bar.topInset + y)
+                            glassActive: bar.topLayout && Effects.livingGlassEnabled
+                            glassPreset: Effects.livingGlassPreset
+                            glassValues: Effects.livingGlassValues
+                            isDarkTheme: !Colours.light
                         }
                     }
 
@@ -181,6 +196,12 @@ Variants {
                         Backgrounds {
                             panels: panels
                             bar: bar
+                            textureHub: wallpaperHub
+                            viewSize: wallpaperHub.viewSize
+                            glassActive: Effects.livingGlassEnabled
+                            glassPreset: Effects.livingGlassPreset
+                            glassValues: Effects.livingGlassValues
+                            isDarkTheme: !Colours.light
                         }
                     }
 
@@ -189,10 +210,21 @@ Variants {
                         visible: false
                         // An external wallpaper manager can own the feed even when
                         // Sitka's built-in renderer is off.
-                        active: livingGlassShelf.active && livingGlassShelf.rendererSupported
-                            && livingGlassShelf.visible && livingGlassShelf.height > 2
+                        active: wallpaperHub.active && wallpaperHub.rendererSupported
                         feedDir: Papertoy.runtimeFeedDir
                         outputName: scope.screenName
+                    }
+
+                    WallpaperTextureHub {
+                        id: wallpaperHub
+                        active: (livingGlassShelf.active && livingGlassShelf.visible && livingGlassShelf.height > 2)
+                            || launcherBg.glassDemand || dashboardPlate.glassDemand
+                            || (Effects.livingGlassEnabled && (visibilities.audio || visibilities.trayOverflow
+                                || visibilities.osd || (panels.osd.visible && panels.osd.width > 0)
+                                || Notifs.popups.length > 0 || panels.notifications.visible))
+                        viewSize: Qt.size(uiContent.width, uiContent.height)
+                        wallpaperSource: WallpaperUrl.wallpaperUrl(Wallpapers.current)
+                        feedItem: wallpaperFeed
                     }
 
                     LivingGlassShelf {
@@ -203,16 +235,20 @@ Variants {
                         width: uiContent.width
                         height: bar.topInset + (attachedDrawer ? panels.utilities.height : 0)
                         active: bar.topLayout && Effects.livingGlassEnabled
-                        viewSize: Qt.size(uiContent.width, uiContent.height)
+                        viewSize: wallpaperHub.viewSize
                         barHeight: bar.topInset
                         drawerRect: attachedDrawer
                             ? Qt.rect(panels.x + panels.utilities.x, bar.topInset, panels.utilities.width, panels.utilities.height)
+                            // Only the utilities extend the shelf's paint bounds. The separate
+                            // dashboard plate just masks the bar's lip across its top contact.
+                            : dashboardPlate.glassRendering
+                            ? Qt.rect(dashboardPlate.x - dashboardPlate.shoulderSize, bar.topInset,
+                                dashboardPlate.width + 2 * dashboardPlate.shoulderSize, dashboardPlate.height)
                             : Qt.rect(0, 0, 0, 0)
                         preset: Effects.livingGlassPreset
                         values: Effects.livingGlassValues
                         isDarkTheme: !Colours.light
-                        wallpaperSource: WallpaperUrl.wallpaperUrl(Wallpapers.current)
-                        feedItem: wallpaperFeed
+                        textureHub: wallpaperHub
                     }
 
                     // Content (Bar, Panels, Interactions)
@@ -245,6 +281,14 @@ Variants {
                             utilitiesTop: topBarLoader.item?.settingsEntryVisible ?? false
                             dashboardHandleActive: topBarLoader.item?.dashboardHandleActive ?? false
                             glassSurface: livingGlassShelf.rendering
+                            launcherGlassSurface: launcherBg.glassRendering
+                            dashboardGlassSurface: dashboardPlate.glassRendering
+                            textureHub: wallpaperHub
+                            viewSize: wallpaperHub.viewSize
+                            glassActive: Effects.livingGlassEnabled
+                            glassPreset: Effects.livingGlassPreset
+                            glassValues: Effects.livingGlassValues
+                            isDarkTheme: !Colours.light
 
                             screen: scope.modelData
                             visibilities: visibilities

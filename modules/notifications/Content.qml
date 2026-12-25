@@ -11,6 +11,13 @@ Item {
 
     required property PersistentProperties visibilities
     required property Item panel
+    property Item originRoot: null
+    property var textureHub: null
+    property size viewSize: Qt.size(width, height)
+    property bool glassActive: false
+    property string glassPreset: "off"
+    property var glassValues: ({})
+    property bool isDarkTheme: true
     readonly property int padding: Config.appearance.padding.large
 
     anchors.top: parent.top
@@ -45,6 +52,7 @@ Item {
     }
 
     ClippingWrapperRectangle {
+        id: clipContainer
         anchors.fill: parent
         anchors.margins: root.padding
 
@@ -120,6 +128,7 @@ Item {
                 }
 
                 ClippingRectangle {
+                    id: cardClip
                     anchors.top: parent.top
                     anchors.topMargin: wrapper.idx === 0 ? 0 : Config.appearance.spacing.smaller
 
@@ -132,6 +141,16 @@ Item {
                         id: notif
 
                         modelData: wrapper.modelData
+                        textureHub: root.textureHub
+                        viewSize: root.viewSize
+                        surfaceOrigin: Qt.point(
+                            (root.originRoot?.x ?? 0) + (root.parent?.x ?? 0) + root.x + clipContainer.x + wrapper.x + cardClip.x + x,
+                            (root.originRoot?.y ?? 0) + (root.parent?.y ?? 0) + root.y + clipContainer.y + wrapper.y - list.contentY + cardClip.y + y
+                        )
+                        glassActive: root.glassActive
+                        glassPreset: root.glassPreset
+                        glassValues: root.glassValues
+                        isDarkTheme: root.isDarkTheme
                     }
                 }
             }

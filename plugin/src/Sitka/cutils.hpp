@@ -1,6 +1,12 @@
 #pragma once
 
 #include <QtQuick/qquickitem.h>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <qhash.h>
+#include <qjsvalue.h>
 #include <qobject.h>
 #include <qqmlintegration.h>
 
@@ -12,6 +18,9 @@ class CUtils : public QObject {
     QML_SINGLETON
 
 public:
+    explicit CUtils(QObject* parent = nullptr);
+    ~CUtils() override;
+
     // clang-format off
     Q_INVOKABLE void saveItem(QQuickItem* target, const QUrl& path);
     Q_INVOKABLE void saveItem(QQuickItem* target, const QUrl& path, const QRect& rect);
@@ -37,8 +46,26 @@ public:
     Q_INVOKABLE QString toLocalFile(const QUrl& url) const;
 
 private:
-    QColor findDominantColour(const QImage& image, int rescaleSize) const;
-    qreal findAverageLuminance(const QImage& image, int rescaleSize) const;
+    struct LifetimeGuard {
+        std::mutex mutex;
+        CUtils* owner = nullptr;
+    };
+
+    struct PendingCallbacks {
+        QJSValue primary;
+        QJSValue secondary;
+    };
+
+    std::shared_ptr<LifetimeGuard> m_guard;
+    QHash<uint64_t, PendingCallbacks> m_pendingCallbacks;
+    uint64_t m_nextRequestId = 1;
+
+    uint64_t registerCallbacks(QJSValue primary, QJSValue secondary = QJSValue());
+    PendingCallbacks takeCallbacks(uint64_t requestId);
+    static void postToOwner(const std::shared_ptr<LifetimeGuard>& guard, std::function<void(CUtils*)> fn);
+
+    static QColor findDominantColour(const QImage& image, int rescaleSize);
+    static qreal findAverageLuminance(const QImage& image, int rescaleSize);
 };
 
 } // namespace sitka

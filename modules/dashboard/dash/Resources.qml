@@ -1,4 +1,5 @@
 import qs.components
+import qs.components.effects
 import qs.services
 import "../../../config"
 import QtQuick
@@ -58,6 +59,7 @@ Column {
     }
 
     component Resource: StyledText {
+        id: resource
         required property string label
         required property string reading
         width: Config.dashboard.sizes.resourceSize - root.padding * 2
@@ -65,6 +67,17 @@ Column {
         minimumPointSize: Config.appearance.font.size.small
         elide: Text.ElideRight
         text: label + "  " + reading
-        color: Colours.palette.m3onSurface
+        color: well.item?.phosphorColor ?? Colours.palette.m3onSurface
+        font.family: well.item ? Config.appearance.font.family.mono : Config.appearance.font.family.sans
+
+        Loader {
+            id: well
+            z: -1
+            anchors.fill: parent
+            anchors.leftMargin: -3
+            anchors.rightMargin: -3
+            active: root.active && visible && Effects.vfdEnabled
+            sourceComponent: VfdWell { radius: 3; activity: resource.reading === "—" ? 0 : 0.75 }
+        }
     }
 }

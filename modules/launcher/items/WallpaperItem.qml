@@ -7,12 +7,15 @@ import Sitka
 import Quickshell
 import Quickshell.Widgets
 import QtQuick
+import "../../utilities/glassInk.mjs" as GlassInk
 
 Item {
     id: root
 
     required property FileSystemEntry modelData
     required property PersistentProperties visibilities
+    property bool glassSurface: PathView.view?.glassSurface ?? false
+    readonly property var glassInk: GlassInk.exposedInk(glassSurface, Colours.light)
 
     scale: 0.5
     opacity: 0
@@ -27,6 +30,7 @@ Item {
     implicitHeight: image.height + label.height + Config.appearance.spacing.small / 2 + Config.appearance.padding.large + Config.appearance.padding.normal
 
     ResultStateLayer {
+        id: backing
         selected: false // Wallpaper focus scales the artwork; there is no row highlight.
         radius: Config.appearance.rounding.normal
 
@@ -87,6 +91,7 @@ Item {
         elide: Text.ElideRight
         renderType: Text.QtRendering
         text: root.modelData.relativePath
+        color: !backing.containsMouse && !backing.pressed && root.glassInk ? root.glassInk.primary : Colours.palette.m3onSurface
         font.pointSize: Config.appearance.font.size.normal
     }
 

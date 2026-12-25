@@ -1,4 +1,5 @@
 import qs.components
+import qs.components.effects
 import qs.services
 import "../../config"
 import "popouts" as Popouts
@@ -10,15 +11,43 @@ StyledRect {
 
     required property real availableWidth
     required property real availableHeight
+    property var textureHub: null
+    property size viewSize: Qt.size(width, height)
+    property point surfaceOrigin: Qt.point(x, y)
+    property bool glassActive: false
+    property string glassPreset: "off"
+    property var glassValues: ({})
+    property bool isDarkTheme: true
+    readonly property alias glassRendering: glass.rendering
     signal dismissed()
 
     readonly property int pad: Config.appearance.padding.larger
     implicitWidth: Math.min(availableWidth, 300)
     implicitHeight: Math.min(availableHeight, controls.implicitHeight + 2 * pad)
-    color: Colours.tPalette.m3surfaceContainer
+    color: glass.rendering ? "transparent" : Colours.tPalette.m3surfaceContainer
+    dithered: !glass.rendering
+    enableFillets: !glass.rendering
+    border.width: glass.rendering ? 1 : 0
+    border.color: glass.rendering ? Qt.alpha(Colours.palette.m3outlineVariant, 0.35) : "transparent"
     radius: Config.appearance.rounding.normal
     focus: true
     Keys.onEscapePressed: dismissed()
+
+    LivingGlassPlate {
+        id: glass
+        anchors.fill: parent
+        z: -1
+        active: root.glassActive && root.visible && root.width > 0 && root.height > 0
+        textureHub: root.textureHub
+        viewSize: root.viewSize
+        surfaceOrigin: root.surfaceOrigin
+        dockEdge: "top"
+        shoulderWidth: 0
+        cornerRadius: root.radius
+        preset: root.glassPreset
+        values: root.glassValues
+        isDarkTheme: root.isDarkTheme
+    }
 
     Flickable {
         id: viewport
@@ -36,6 +65,7 @@ StyledRect {
             width: Math.max(0, viewport.width - scroll.implicitWidth)
             outputOnly: true
             wrapper: null
+            glassSurface: root.glassRendering
             onRevealControl: control => {
                 const y = control.mapToItem(controls, 0, 0).y;
                 if (y < viewport.contentY) viewport.contentY = Math.max(0, y);

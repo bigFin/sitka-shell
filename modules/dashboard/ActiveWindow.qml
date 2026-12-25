@@ -5,13 +5,16 @@ import qs.services
 import qs.utils
 import "../../config"
 import QtQuick
+import "../utilities/glassInk.mjs" as GlassInk
 
 Item {
     id: root
 
     property bool paperInk: false
-    property color classColour: paperInk ? Colours.palette.m3onSurface : Colours.palette.m3primary
-    property color titleColour: paperInk ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3secondary
+    property bool glassSurface: false
+    readonly property var glassInk: GlassInk.exposedInk(glassSurface && !paperInk, Colours.light)
+    property color classColour: glassInk?.primary ?? (paperInk ? Colours.palette.m3onSurface : Colours.palette.m3primary)
+    property color titleColour: glassInk?.secondary ?? (paperInk ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3secondary)
     readonly property Item child: child
 
     // The width available for text (excluding icon and spacing)

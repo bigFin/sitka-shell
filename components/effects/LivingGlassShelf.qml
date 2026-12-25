@@ -17,6 +17,7 @@ Item {
     property bool isDarkTheme: true
     property url wallpaperSource: ""
     property var feedItem: null
+    property var textureHub: null
     property url shaderUrl: "qrc:/sitka/shaders/living-glass-shelf.frag.qsb"
     property bool allowSoftwareRenderer: false
 
@@ -25,18 +26,19 @@ Item {
         values,
         { isDarkTheme: isDarkTheme }
     )
-    readonly property bool rendererSupported: allowSoftwareRenderer
+    readonly property bool rendererSupported: textureHub ? textureHub.rendererSupported : (allowSoftwareRenderer
         || (GraphicsInfo.api !== GraphicsInfo.Software
             && GraphicsInfo.api !== GraphicsInfo.Unknown
-            && GraphicsInfo.api !== GraphicsInfo.Null)
-    readonly property bool liveFeedReady: Boolean(feedItem && feedItem.fresh)
-    readonly property bool wantsStaticWallpaper: active && uniforms.enabled && rendererSupported
+            && GraphicsInfo.api !== GraphicsInfo.Null))
+    readonly property bool liveFeedReady: textureHub ? textureHub.liveFeedReady : Boolean(feedItem && feedItem.fresh)
+    readonly property bool wantsStaticWallpaper: !textureHub && active && uniforms.enabled && rendererSupported
         && String(wallpaperSource).length > 0
-    readonly property bool staticWallpaperReady: staticSourceLoader.item !== null && staticSourceLoader.item.ready
+    readonly property bool staticWallpaperReady: textureHub ? textureHub.staticWallpaperReady
+        : staticSourceLoader.item !== null && staticSourceLoader.item.ready
+    readonly property var staticTexture: textureHub ? textureHub.staticTexture : (staticSourceLoader.item?.textureProvider ?? null)
     readonly property bool sourceReady: liveFeedReady || staticWallpaperReady
-    readonly property var activeWallpaperTexture: liveFeedReady
-        ? feedItem
-        : (staticWallpaperReady ? staticSourceLoader.item.textureProvider : null)
+    readonly property var activeWallpaperTexture: textureHub ? textureHub.activeWallpaperTexture
+        : (liveFeedReady ? feedItem : (staticWallpaperReady ? staticTexture : null))
 
     readonly property bool drawerOpen: drawerRect.height > 0 && drawerRect.width > 0
     readonly property vector4d shelfBounds: drawerOpen
@@ -120,7 +122,7 @@ Item {
 
             readonly property var wallpaper: root.activeWallpaperTexture
             readonly property real hasUnderlay: root.liveFeedReady && root.staticWallpaperReady ? 1 : 0
-            readonly property var underlay: hasUnderlay ? staticSourceLoader.item.textureProvider : wallpaper
+            readonly property var underlay: hasUnderlay ? root.staticTexture : wallpaper
             readonly property vector2d effectSize: Qt.vector2d(width, height)
             readonly property vector2d viewSize: Qt.vector2d(
                 Math.max(1, root.viewSize.width),

@@ -31,6 +31,10 @@ test('Qt OSD instruments, input, config, and visibility lifecycle', {
     }
     for (const name of ['M3Palette', 'CeramicGlazePalette', 'OsakaJadePalette', 'RoseVellumPalette'])
       write(`${name}.qml`, read(`services/${name}.qml`));
+    write('effectsDraft.mjs', read('utils/scripts/effectsDraft.mjs'));
+    write('VfdWell.qml', read('components/effects/VfdWell.qml')
+      .replace(/^import qs\.\S+\n/gm, '')
+      .replace('../../utils/scripts/effectsDraft.mjs', 'effectsDraft.mjs'));
     write('CustomMouseArea.qml', read('components/controls/CustomMouseArea.qml'));
     write('tst_osdInstrument.qml', read('tests/qt/tst_osdInstrument.qml'));
     write('Anim.qml', 'import QtQuick\nNumberAnimation { duration: 0; easing.type: Easing.BezierSpline }');
@@ -61,8 +65,13 @@ test('Qt OSD instruments, input, config, and visibility lifecycle', {
         readonly property M3Palette palette: jade ? jadePalette : rosePalette
         readonly property color interactionInk: jade ? '#D5BB84' : palette.m3primary
       }`,
+      Effects: `QtObject {
+        property string vfdPreset: 'off'
+        property var vfdValues: ({})
+        readonly property bool vfdEnabled: vfdPreset !== 'off'
+      }`,
     };
-    write('qmldir', Object.keys(models).map(name => `singleton ${name} 1.0 ${name}.qml`).join('\n'));
+    write('qmldir', ['VfdWell 1.0 VfdWell.qml', ...Object.keys(models).map(name => `singleton ${name} 1.0 ${name}.qml`)].join('\n'));
     for (const [name, source] of Object.entries(models))
       write(`${name}.qml`, `pragma Singleton\nimport QtQuick\n${source}`);
 

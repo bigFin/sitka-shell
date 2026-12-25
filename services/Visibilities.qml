@@ -83,6 +83,7 @@ Singleton {
     }
 
     function getForActive(): PersistentProperties {
+        // With multiple registered outputs, unresolved compositor focus has no target.
         return DrawerState.activeScreen(screens, WMService.focusedMonitorName);
     }
 

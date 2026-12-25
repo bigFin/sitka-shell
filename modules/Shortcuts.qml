@@ -11,10 +11,11 @@ Scope {
         target: "drawers"
 
         function toggle(drawer: string): void {
+            const visibilities = Visibilities.getForActive();
+            if (!visibilities)
+                return;
+
             if (list().split("\n").includes(drawer)) {
-                const visibilities = Visibilities.getForActive();
-                if (!visibilities)
-                    return;
                 if (drawer === "trayOverflow")
                     visibilities.toggleTrayApps();
                 else if (drawer === "quota")

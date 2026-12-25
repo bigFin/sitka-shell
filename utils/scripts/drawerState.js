@@ -56,7 +56,8 @@ function unregisterValue(map, value) {
 }
 
 function activeScreen(screens, name) {
-    return screens.get(name) || screens.values().next().value || null;
+    var focused = name && screens.get(name);
+    return focused || (screens.size === 1 ? screens.values().next().value : null);
 }
 
 // Visibility remains screen-local; only exclusive keyboard intent is global.

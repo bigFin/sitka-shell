@@ -3,6 +3,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.impl as ControlsImpl
 
 Singleton {
@@ -21,13 +22,21 @@ Singleton {
     readonly property string wm: Quickshell.env("XDG_CURRENT_DESKTOP") || Quickshell.env("XDG_SESSION_DESKTOP")
     readonly property string shell: (Quickshell.env("SHELL") || "").split("/").pop()
 
-    // IconImage resolves the theme entry to its actual file. Share that file
-    // only after decoding it: image://icon returns a checkerboard on failure.
+    // image://icon returns a checkerboard on decode failure. Resolve and check
+    // the actual file with a probe parented to a window that is never shown.
     Component {
         id: logoProbe
-        ControlsImpl.IconImage {
-            asynchronous: false
-            sourceSize: Qt.size(128, 128) // The lock screen also uses this file.
+        Window {
+            property alias iconName: icon.name
+            readonly property string decodedPath: icon.status === Image.Ready ? icon.source.toString() : ""
+
+            visible: false
+
+            ControlsImpl.IconImage {
+                id: icon
+                asynchronous: false
+                sourceSize: Qt.size(128, 128) // The lock screen also uses this file.
+            }
         }
     }
 
@@ -53,9 +62,8 @@ Singleton {
             for (const name of [fd("LOGO"), ...aliases]) {
                 if (!name || !Quickshell.hasThemeIcon(name))
                     continue;
-                const probe = logoProbe.createObject(root, { name });
-                if (probe.status === Image.Ready)
-                    logo = probe.source.toString();
+                const probe = logoProbe.createObject(root, { iconName: name });
+                logo = probe.decodedPath;
                 probe.destroy();
                 if (logo)
                     break;

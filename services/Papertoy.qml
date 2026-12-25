@@ -22,20 +22,29 @@ Singleton {
         : ScreensaverService.lockShowing ? "background" : preferredLayer
     property string preferredLayer: "background"
     readonly property string currentShaderPath: shaderFile.text().trim() || Config.services.papertoy.shaderPath
-    readonly property string runtimeFeedDir: {
+    readonly property var explicitFeedDir: {
         const args = Config.services.papertoy.args;
-        const index = args.indexOf("--feed-dir");
-        if (index >= 0) return args[index + 1] || "";
+        const index = args.findIndex(arg => arg === "--feed-dir" || arg.startsWith("--feed-dir="));
+        if (index < 0) return null;
+        const arg = args[index];
+        return arg === "--feed-dir" ? (args[index + 1] || "") : arg.slice("--feed-dir=".length);
+    }
+    readonly property string runtimeFeedDir: {
+        if (explicitFeedDir !== null) return explicitFeedDir;
         const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR");
         return runtimeDir ? `${runtimeDir}/sitka-feed` : "";
     }
     readonly property bool feedRequested: Effects.livingGlassEnabled && runtimeFeedDir.length > 0
-        && !Config.services.papertoy.args.includes("--feed-dir")
+    readonly property bool automaticFeedRequested: feedRequested && explicitFeedDir === null
     // 0 = unchecked, 1 = supported, -1 = unsupported (older packaged papertoy binary).
     property int feedSupportState: 0
     readonly property var effectiveArgs: {
         const base = [...Config.services.papertoy.args];
-        if (feedRequested && feedSupportState === 1)
+        if (explicitFeedDir !== null && !feedRequested)
+            return base.filter((arg, i) => arg !== "--feed-dir" && !arg.startsWith("--feed-dir=")
+                && base[i - 1] !== "--feed-dir");
+        // As before, only an automatically added feed needs a compatibility probe.
+        if (automaticFeedRequested && feedSupportState === 1)
             base.push("--feed-dir", runtimeFeedDir);
         return base;
     }
@@ -43,12 +52,12 @@ Singleton {
     // The packaged CLI has no --layer. Logical layer changes must not restart it.
     // Resolve the initial command before starting a wallpaper. Otherwise a
     // successful probe immediately replaces the first renderer and flashes.
-    readonly property bool waitingForProbe: feedRequested && feedSupportState === 0
+    readonly property bool waitingForProbe: automaticFeedRequested && feedSupportState === 0
     readonly property string launchSpec: enabled && currentShaderPath && !waitingForProbe
         ? JSON.stringify(["papertoy", currentShaderPath, ...effectiveArgs]) : ""
     property string appliedSpec: ""
     onLaunchSpecChanged: Qt.callLater(reconcile)
-    onFeedRequestedChanged: Qt.callLater(probeFeedSupport)
+    onAutomaticFeedRequestedChanged: Qt.callLater(probeFeedSupport)
     onEnabledChanged: Qt.callLater(probeFeedSupport)
     Component.onCompleted: {
         Qt.callLater(probeFeedSupport);
@@ -58,7 +67,7 @@ Singleton {
     function ensureLoaded(): void {}
 
     function probeFeedSupport(): void {
-        if (!feedRequested || !enabled || feedSupportState !== 0 || feedProbe.running) return;
+        if (!automaticFeedRequested || !enabled || feedSupportState !== 0 || feedProbe.running) return;
         probeTimeout.restart();
         feedProbe.exec(["papertoy", "--help"]);
     }

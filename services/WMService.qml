@@ -19,8 +19,8 @@ Singleton {
     
     readonly property var currentOutputWorkspaces: WorkspaceModel.currentOutputWorkspaces
     
-    readonly property bool capsLock: isNiri ? Niri.capsLock : Hypr.capsLock
-    readonly property bool numLock: isNiri ? Niri.numLock : Hypr.numLock
+    readonly property bool capsLock: isNiri ? Niri.capsLock : (WMDetector.isHyprland ? Hypr.capsLock : false)
+    readonly property bool numLock: isNiri ? Niri.numLock : (WMDetector.isHyprland ? Hypr.numLock : false)
 
     // --- UI State (Context Menus) ---
     // Moved/Shared from Niri.qml logic

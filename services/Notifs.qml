@@ -13,6 +13,7 @@ Singleton {
 
     readonly property list<Notif> list: []
     readonly property list<Notif> popups: list.filter(n => n.popup)
+    readonly property int maxHistory: 100
     readonly property bool dnd: backend.builtIn ? localDnd : backend.doNotDisturb
     readonly property bool dndAvailable: backend.builtIn || backend.hokumAvailable
     property bool localDnd: false
@@ -39,6 +40,10 @@ Singleton {
             onNotification: notif => {
                 notif.tracked = true;
 
+                // Dismissal drops the oldest wrapper from history before adding the new one.
+                if (root.list.length >= root.maxHistory)
+                    root.list[0].notification.dismiss();
+
                 root.list.push(notifComp.createObject(root, {
                     // Keep the arrival-time decision so muted notifications never replay.
                     popup: !root.dnd,
@@ -56,8 +61,9 @@ Singleton {
                 backend.dismissAll();
                 return;
             }
-            for (const notif of root.list)
-                notif.popup = false;
+            // Dismissal removes entries from the live list, so iterate a snapshot.
+            for (const notif of [...root.list])
+                notif.notification.dismiss();
         }
     }
 
@@ -100,7 +106,9 @@ Singleton {
             target: notif.notification.Retainable
 
             function onDropped(): void {
-                root.list.splice(root.list.indexOf(notif), 1);
+                const index = root.list.indexOf(notif);
+                if (index >= 0)
+                    root.list.splice(index, 1);
             }
 
             function onAboutToDestroy(): void {

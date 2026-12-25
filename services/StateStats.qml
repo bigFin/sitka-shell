@@ -25,6 +25,9 @@ Singleton {
     function snapshotObject(): var {
         return {
             timestamp: new Date().toISOString(),
+            screens: [...Visibilities.screens.keys()],
+            // Each bar is registered under both its output object and name.
+            bars: Visibilities.bars.size,
             windowStore: {
                 version: WindowStore.version,
                 workspaceVersion: WindowStore.workspaceVersion,

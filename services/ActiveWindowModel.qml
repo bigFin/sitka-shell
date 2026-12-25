@@ -18,6 +18,7 @@ Singleton {
     id: root
 
     readonly property int storeVersion: WindowStore.version
+    readonly property var hypr: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ? Hypr : null
 
     property var current: desktopInfo()
     property var previous: desktopInfo()
@@ -41,11 +42,10 @@ Singleton {
     onStoreVersionChanged: scheduleFromSources()
 
     Connections {
-        target: Hypr
+        target: root.hypr
 
         function onFocusedWindowChanged(): void {
-            if (!WMDetector.isNiri)
-                root.scheduleFromSources();
+            root.scheduleFromSources();
         }
     }
 
@@ -107,10 +107,7 @@ Singleton {
                 return infoFromStoreWindow(focused);
         }
 
-        if (WMDetector.isNiri)
-            return desktopInfo();
-
-        return infoFromHypr();
+        return hypr ? infoFromHypr() : desktopInfo();
     }
 
     function infoFromStoreWindow(win: var): var {
@@ -132,7 +129,7 @@ Singleton {
     }
 
     function infoFromHypr(): var {
-        const win = Hypr.focusedWindow || null;
+        const win = hypr.focusedWindow || null;
         const id = normaliseId(win?.address ? `0x${win.address}` : "");
         if (!id)
             return desktopInfo();
@@ -143,7 +140,7 @@ Singleton {
             hasWindow: true,
             id: id,
             numericId: Number.NaN,
-            outputName: win.monitor?.name || Hypr.raw.focusedMonitor?.name || "",
+            outputName: win.monitor?.name || hypr.raw.focusedMonitor?.name || "",
             appId: cleanApp,
             className: cleanApp || "Desktop",
             rawTitle: win?.title || "",

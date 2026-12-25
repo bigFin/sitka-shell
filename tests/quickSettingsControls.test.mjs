@@ -24,6 +24,7 @@ test('Quick Settings drawer: real Qt controls, isolated backend readback', {skip
             .replace('import QtQuick\n', `import QtQuick\nimport Fixture\n${widgets ? 'import ".."\n' : ''}`));
     for (const name of ['Wrapper', 'Content', 'ThemeChooser', 'ThemeButton']) stage(`${name}.qml`, `modules/utilities/${name}.qml`);
     write('themeNames.js', read('modules/utilities/themeNames.js'));
+    write('glassInk.mjs', read('modules/utilities/glassInk.mjs'));
     for (const name of ['AppDock', 'BluetoothDevices', 'BrightnessRail', 'FlatButton', 'LevelRail', 'PomodoroTimer', 'QuickToggles', 'VolumeMixer', 'VolumeRail', 'WifiNetworks'])
         stage(`widgets/${name}.qml`, `modules/utilities/widgets/${name}.qml`, true);
     write('InternalBacklight.qml', `import QtQuick
@@ -64,8 +65,10 @@ QtObject {
         Colours: `readonly property var knownThemes: ["OsakaJade", "RoseVellum"]; property QtObject previewOwner; property string themeOverride: "OsakaJade";
             readonly property string sessionTheme: themeOverride; readonly property string themeName: previewOwner?.previewName || sessionTheme;
             readonly property var osakaJade: OsakaJadePalette {}; readonly property var roseVellum: RoseVellumPalette {};
+            readonly property var everforestLight: M3Palette { m3surface: "#fffbef"; m3onSurface: "#5c6a72"; m3primary: "#6c8f6c" };
             readonly property bool jade: themeName === "OsakaJade"; readonly property color jadeInteraction: "#D5BB84";
-            readonly property var palette: jade ? osakaJade : roseVellum; readonly property var tPalette: palette;
+            readonly property bool light: themeName !== "OsakaJade";
+            readonly property var palette: jade ? osakaJade : themeName === "EverforestLight" ? everforestLight : roseVellum; readonly property var tPalette: palette;
             readonly property color interactionInk: jade ? jadeInteraction : palette.m3primary`,
         Audio: `property var sink: null; property var sinks: []; property var source: null;
             readonly property bool muted: sink?.audio.muted ?? false; readonly property real volume: sink?.audio.volume ?? 0;

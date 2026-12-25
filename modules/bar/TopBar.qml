@@ -6,6 +6,7 @@ import qs.utils
 import "../../config"
 import "../../utils/scripts/dashboardData.js" as DashboardData
 import "../../utils/scripts/quotaReadings.js" as Quota
+import "../utilities/glassInk.mjs" as GlassInk
 import Quickshell
 import Quickshell.Services.UPower
 import Quickshell.Services.SystemTray
@@ -64,6 +65,7 @@ StyledRect {
     }
 
     property bool glassSurface: false
+    readonly property var shelfInk: GlassInk.exposedInk(glassSurface, Colours.light)
 
     enableFillets: false
     color: glassSurface ? "transparent" : Colours.tPalette.m3surface
@@ -180,6 +182,7 @@ StyledRect {
             height: strip.height
             label: String(index + 1)
             enamelKey: Colours.instrumentTop
+            shelfInk: root.shelfInk
             selected: modelData.is_active
             description: qsTr("Workspace %1").arg(modelData.name || label)
             // Niri's CLI takes a name or a one-based *position*, not its internal ID.
@@ -236,6 +239,7 @@ StyledRect {
             expansionRoom: keys.afterGauges - keys.settingsCost
                 - root.trayItems.length * (keys.targetSize + keys.spacing)
             selected: !!root.visibilities.usageSelected
+            shelfInk: root.shelfInk
             // Admit the compact button before reading any provider. Expanded forms
             // already fit expansionRoom; pinned gauges keep their original priority.
             visible: root.quotaRequested && keys.afterGauges >= keys.minimumQuota + keys.trayMinimum
@@ -332,6 +336,7 @@ StyledRect {
             slotWidth: rightGroup.statWidth
             labelFont: dateText.font
             telemetry: Config.bar.telemetry
+            captionInk: root.shelfInk?.primary ?? Colours.palette.m3onSurface
         }
         Loader {
             id: battery
@@ -359,7 +364,7 @@ StyledRect {
                     width: cell.artwork
                     level: cell.reading?.level ?? -1
                     pluggedIn: !UPower.onBattery
-                    ink: Colours.palette.m3onSurface
+                    ink: root.shelfInk?.primary ?? Colours.palette.m3onSurface
                     fillInk: !pluggedIn && cell.dev?.state === UPowerDeviceState.Discharging && level > 0 && level <= 0.20 ? Colours.palette.m3error : ink
                 }
             }
@@ -389,14 +394,14 @@ StyledRect {
                 text: Time.format("ddd, MMM d")
                 font.family: Config.appearance.font.family.mono
                 font.pointSize: 10
-                color: Colours.palette.m3onSurfaceVariant
+                color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
             }
             StyledText {
                 text: Time.format(Config.services.useTwelveHourClock ? "hh:mm AP" : "HH:mm")
                 font.family: dateText.font.family
                 font.pointSize: dateText.font.pointSize
                 font.bold: true
-                color: Colours.palette.m3onSurface
+                color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
             }
         }
         QuickSettingsKey {
@@ -406,6 +411,7 @@ StyledRect {
             height: root.height
             availableWidth: keys.afterQuota - keys.trayMinimum - rightGroup.spacing
             selected: !!root.visibilities.utilities
+            shelfInk: root.shelfInk
             onTriggered: root.visibilities.setDrawer("utilities", !selected, "explicit")
         }
     }
@@ -444,7 +450,7 @@ StyledRect {
                 anchors.verticalCenter: parent.verticalCenter
                 width: counter.artwork
                 remainingPercent: counter.remaining
-                ink: Colours.palette.m3onSurface
+                ink: root.shelfInk?.primary ?? Colours.palette.m3onSurface
                 sweepInk: remainingPercent >= 0 && remainingPercent <= 10 ? Colours.quotaWarning
                     : remainingPercent > 10 && Colours.jade ? Colours.palette.m3primary : ink
             }
@@ -465,7 +471,7 @@ StyledRect {
             anchors.verticalCenter: parent.verticalCenter
             text: parent.text
             font: dateText.font
-            color: Colours.palette.m3onSurface
+            color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
             Accessible.ignored: true
         }
     }

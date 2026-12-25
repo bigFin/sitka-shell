@@ -7,7 +7,8 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
     const write = (name, text) => writeFileSync(join(dir, name), text.replaceAll('../../utils/scripts/', ''));
     write('TopBar.qml', read('modules/bar/TopBar.qml').replace(/^import (qs\.\S+|"\.\.\/\.\.\/config"|Quickshell|Quickshell\.Widgets|Quickshell\.Services\.(UPower|SystemTray))$/gm,
         line => liveUsage && line === 'import qs.services' ? line : '')
-        .replace('../../utils/scripts/dashboardData.js', 'dashboardData.js').replace(/required property (ShellScreen|PersistentProperties) /g, 'required property var '));
+        .replace('../utilities/glassInk.mjs', 'glassInk.mjs').replace(/required property (ShellScreen|PersistentProperties) /g, 'required property var '));
+    write('glassInk.mjs', read('modules/utilities/glassInk.mjs'));
 
     write('LoadReadings.qml', read('modules/bar/LoadReadings.qml').replace(/^import qs\.\S+$/gm, ''));
     write('dashboardData.js', read('utils/scripts/dashboardData.js'));
@@ -41,7 +42,7 @@ export function stageTopBar(dir, { liveUsage = false } = {}) {
         UPower: `Component.onCompleted: Probe.deviceStarts++; property bool onBattery: true; property QtObject displayDevice: QtObject { property bool ready; property bool isLaptopBattery; property bool isPresent; property int state; property real percentage; property real changeRate }`,
         UPowerDeviceState: 'enum State { Unknown, Charging, Discharging, Empty, FullyCharged, PendingCharge, PendingDischarge }',
         Config: 'property var dashboard: ({enabled:true}); property BarConfig bar: BarConfig {}; property var launcher: ({enabled:true}); property QtObject services: QtObject { property bool useTwelveHourClock; property QtObject agentUsage: QtObject { property bool showCodex: true; property bool showClaude: true; property bool showAntigravity: true } }; property var appearance: ({font:{family:{mono:"monospace"}}})',
-        Colours: 'property bool instrumentTop; property bool jade; property QtObject transparency: QtObject { property bool enabled }; property color instrumentLip; property color keyEnamel; property color keyRim; readonly property color interactionInk: palette.m3primary; readonly property color quotaWarning: palette.m3error; property var palette: ({m3onSurface:"white",m3onSurfaceVariant:"silver",m3error:"salmon",m3primary:"green",m3onPrimary:"black",m3outline:"gray",m3surfaceContainerHigh:"gray",m3surfaceContainerHighest:"silver",m3secondaryContainer:"#384630"}); property var tPalette: ({m3surface:"black",m3surfaceContainer:"gray"})',
+        Colours: 'property bool light; property bool instrumentTop; property bool jade; property QtObject transparency: QtObject { property bool enabled }; property color instrumentLip; property color keyEnamel; property color keyRim; readonly property color interactionInk: palette.m3primary; readonly property color quotaWarning: palette.m3error; property var palette: ({m3onSurface:light ? "#5c6a72" : "white",m3onSurfaceVariant:light ? "#d3c2c9" : "silver",m3error:"salmon",m3primary:"green",m3onPrimary:"black",m3outline:"gray",m3surfaceContainerHigh:"gray",m3surfaceContainerHighest:"silver",m3secondaryContainer:"#384630"}); property var tPalette: ({m3surface:"black",m3surfaceContainer:"gray"})',
         WMService: `property bool isNiri: true; property string clicked
             function switchToWorkspace(target) { clicked = target }`,
         WorkspaceModel: 'property int count: 3; function getWorkspacesForOutput(name) { return Array.from({length:count}, (_,i) => ({id:i+8, name:"", is_active:i===0})) }',

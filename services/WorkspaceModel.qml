@@ -68,13 +68,9 @@ Singleton {
 
     function snapshotFromStore(): var {
         const workspaces = WindowStore.getActiveWorkspaces().map(workspaceFromStore).sort((a, b) => a.idx - b.idx);
-        let focused = WindowStore.getFocusedWorkspace();
-        if (!focused)
-            focused = workspaces.find(w => w.is_focused) || workspaces.find(w => w.is_active) || null;
-        else
-            focused = workspaceFromStore(focused);
+        const focused = WindowStore.getFocusedWorkspace();
 
-        return buildSnapshot(workspaces, focused, buildOccupancy(workspaces));
+        return buildSnapshot(workspaces, focused ? workspaceFromStore(focused) : null, buildOccupancy(workspaces));
     }
 
     function buildSnapshot(workspaces: var, focused: var, occupied: var): var {
@@ -149,7 +145,7 @@ Singleton {
 
     function getActiveIndexForOutput(outputName: string): int {
         const workspaces = getWorkspacesForOutput(outputName);
-        return workspaces.findIndex(w => String(w.id) === focusedWorkspaceId);
+        return workspaces.findIndex(w => outputName ? w.is_active : String(w.id) === focusedWorkspaceId);
     }
 
     function getWorkspaceNameByIndex(index: int): string {

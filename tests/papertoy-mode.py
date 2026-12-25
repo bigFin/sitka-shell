@@ -54,14 +54,15 @@ def stage(root):
     for service in services:
         shutil.copyfile(SOURCE / 'services' / f'{service}.qml', root / 'services' / f'{service}.qml')
     for rel in ('modules/controlcenter/BackgroundPane.qml', 'modules/bar/components/Papertoy.qml',
-                'utils/scripts/keyboardActivation.js', 'config/AppearanceConfig.qml', 'services/M3Palette.qml'):
+                'utils/scripts/keyboardActivation.js', 'utils/scripts/effectsDraft.mjs',
+                'config/AppearanceConfig.qml', 'services/M3Palette.qml'):
         (root/rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(SOURCE/rel, root/rel)
     shutil.copytree(SOURCE/'components', root/'components')
     shutil.copyfile(SOURCE/'tests/fixtures/PapertoyControls.qml', root/'PapertoyControls.qml')
     files = {
         'services/qmldir': 'internal M3Palette M3Palette.qml\n' + ''.join(f'singleton {s} {s}.qml\n' for s in (*services, 'IdleInhibitor', 'Colours', 'Wallpapers', 'Effects')),
-        'services/Effects.qml': 'pragma Singleton\nimport QtQuick\nQtObject { property bool livingGlassEnabled: false }',
+        'services/Effects.qml': 'pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject { property bool livingGlassEnabled: Quickshell.env("TEST_GLASS") === "1" }',
         'services/Colours.qml': 'pragma Singleton\nimport QtQuick\nQtObject { property M3Palette palette: M3Palette {}; readonly property var tPalette: palette; property bool light }',
         'services/Wallpapers.qml': 'pragma Singleton\nimport QtQuick\nQtObject { property var list: [] }',
         'components/filedialog/FileDialog.qml': 'import QtQuick\nItem { property string title; property string filterLabel; property var filters; signal accepted(string path) }',
@@ -106,6 +107,10 @@ ShellRoot {
 import fcntl, json, os, signal, sys, time
 from pathlib import Path
 state = Path(os.environ['XDG_STATE_HOME'])
+if sys.argv[1:] == ['--help']:
+    time.sleep(.2)
+    print('--feed-dir <dir>')
+    sys.exit(0)
 lock = (state / 'lock').open('w')
 trace = (state / 'trace').open('a', buffering=1)
 try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -241,11 +246,14 @@ async def exercise(root):
                     assert (root/'state/papertoy/mode.txt').read_text() == 'auto'
                     await ipc('gameMode', 'enable'); await state('auto', False, 11)
                     await ipc('fixture', 'quit'); assert await asyncio.to_thread(first.wait, 3) == 0
+                env['TEST_GLASS'] = '1'
                 with child(shell, env, log) as second:
                     assert first.pid != second.pid
                     await state('auto', True, 12); assert await toy('getShaderPath') == shader
+                    feed_args = ['--feed-dir', str(root/'r/sitka-feed')]
+                    assert starts()[-1] == [shader, *feed_args], starts()
                     await toy('setShaderPath', 'replacement.frag'); await state('auto', True, 13)
-                    assert starts()[-1] == ['replacement.frag']
+                    assert starts()[-1] == ['replacement.frag', *feed_args]
                     await toy('toggle'); await state('off', False, 13)
                     power.change(True); power.change(False); await state('off', False, 13)
                     await ipc('fixture', 'clearDefaultShader'); await toy('setShaderPath', '')

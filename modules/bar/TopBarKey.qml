@@ -11,6 +11,9 @@ MouseArea {
     // Instruments share the bar face until the whole target is engaged.
     property bool inlineInstrument: false
     property bool enamelKey: false
+    property var shelfInk: null
+    readonly property var exposedInk: !selected && !containsMouse && !(inlineInstrument && pressed)
+        && (enamelKey || inlineInstrument) ? shelfInk : null
     signal triggered()
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
@@ -28,7 +31,7 @@ MouseArea {
         visible: !key.inlineInstrument || key.containsMouse || key.activeFocus || key.selected
         dithered: !key.enamelKey && !key.inlineInstrument
         border.width: key.activeFocus ? 1 : 0
-        border.color: key.selected ? Colours.palette.m3onPrimary : Colours.jade ? Colours.interactionInk : Colours.palette.m3onSurface
+        border.color: key.selected ? Colours.palette.m3onPrimary : key.exposedInk?.primary ?? (Colours.jade ? Colours.interactionInk : Colours.palette.m3onSurface)
         color: key.enamelKey && key.selected ? Colours.keyEnamel : key.selected ? Colours.interactionInk
              : key.inlineInstrument && key.pressed ? Colours.palette.m3surfaceContainerHighest
              : key.containsMouse ? Colours.palette.m3surfaceContainerHigh
@@ -49,6 +52,6 @@ MouseArea {
         font.family: Config.appearance.font.family.mono
         font.pointSize: 10
         font.bold: key.selected
-        color: key.selected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+        color: key.selected ? Colours.palette.m3onPrimary : key.exposedInk?.primary ?? Colours.palette.m3onSurface
     }
 }

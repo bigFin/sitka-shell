@@ -9,6 +9,8 @@ import { pathToFileURL } from 'node:url';
 
 const qt = process.env.QMLTESTRUNNER
     || (process.env.PATH || '').split(delimiter).map(p => join(p, 'qmltestrunner')).find(existsSync);
+// Run the pixel assertions under a private Xvfb with Mesa, not Qt's software backend.
+const renderPixels = process.env.SITKA_LIVING_GLASS_GL === '1';
 const qmlPaths = [process.env.QML_IMPORT_PATH, process.env.QML2_IMPORT_PATH, process.env.SITKA_LIB_DIR]
     .filter(Boolean).flatMap(s => s.split(delimiter));
 const hasSitkaPlugin = qmlPaths.some(p => existsSync(join(p, 'Sitka', 'qmldir')));
@@ -18,7 +20,7 @@ const skipReason = !qt
 
 // Valid 1x1 solid-white RGBA PNG for static wallpaper tests.
 const TINY_PNG = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=',
     'base64'
 );
 
@@ -46,7 +48,9 @@ def publish(write_pixels=True):
     seq += 1
     struct.pack_into('<Q', mm, 24, seq)
     if write_pixels:
-        rgba = bytes([40, 180, 120, 255] if content_gen == 1 else [180, 60, 120, 255]) * (W * H)
+        opaque = bytes([40, 180, 120, 255]) * W
+        alpha_bands = bytes([240, 50, 190, 0]) * 20 + bytes([192, 80, 40, 128]) * 24 + bytes([12, 128, 48, 255]) * 20
+        rgba = (opaque if content_gen == 1 else alpha_bands) * H
         mm[HEADER + side * PAYLOAD:HEADER + (side + 1) * PAYLOAD] = rgba
     stamp = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
     struct.pack_into(FMT, mm, 0, MAGIC, VERSION, W, H, STRIDE, seq, content_gen, frame_index, stamp, side, 1, pid, 0)
@@ -94,7 +98,10 @@ function runAsync(cmd, args, opts) {
     });
 }
 
-test('LivingGlassShelf and Sitka.WallpaperFeed offscreen lifecycle', { skip: skipReason }, async t => {
+test('LivingGlassShelf and Sitka.WallpaperFeed lifecycle' + (renderPixels ? ' and OpenGL pixels' : ''), {
+    skip: renderPixels ? false : skipReason,
+}, async t => {
+    assert.ok(qt && hasSitkaPlugin, String(skipReason));
     const dir = mkdtempSync(join(tmpdir(), 'sitka-living-glass-'));
     let writer = null, server = null;
     t.after(async () => {
@@ -113,10 +120,31 @@ test('LivingGlassShelf and Sitka.WallpaperFeed offscreen lifecycle', { skip: ski
     stage('utils/scripts/effectsDraft.mjs', '../utils/scripts/effectsDraft.mjs');
     stage('tests/qt/tst_livingGlass.qml', 'qt/tst_livingGlass.qml');
 
+    const shaderPath = join(dir, 'shelf.frag.qsb');
+    if (renderPixels) {
+        assert.ok(process.env.DISPLAY, 'OpenGL pixel tests need a private Xvfb DISPLAY');
+        const qsb = process.env.QSB || 'qsb';
+        const src = new URL('../plugin/src/Sitka/shaders/living-glass-shelf.frag', import.meta.url);
+        const result = await runAsync(qsb, ['--glsl', '100 es,120,150', '-o', shaderPath, src.pathname]);
+        assert.equal(result.status, 0, result.stderr);
+    }
+
     const pngPath = join(dir, 'wall.png');
     const writerPath = join(dir, 'feed_writer.py');
     writeFileSync(pngPath, TINY_PNG);
     writeFileSync(writerPath, FEED_WRITER_PY);
+
+    function writePpm(name, bands) {
+        const path = join(dir, `${name}.ppm`);
+        const row = bands.flatMap(([width, ...rgb]) => Array.from({ length: width }, () => rgb).flat());
+        writeFileSync(path, Buffer.concat([Buffer.from('P6\n64 36\n255\n'), Buffer.from(Array(36).fill(row).flat())]));
+        return pathToFileURL(path).href;
+    }
+    const underlay = writePpm('underlay', [[64, 16, 40, 100]]);
+    const blendReference = writePpm('source-over', [[20, 16, 40, 100], [24, 104, 60, 70], [20, 12, 128, 48]]);
+    const black = writePpm('black', [[64, 0, 0, 0]]);
+    const referenceUrls = (process.env.SITKA_LIVING_GLASS_REFERENCES ?? '').split(delimiter)
+        .filter(Boolean).map(path => pathToFileURL(path).href);
 
     writer = spawn('python3', [writerPath, feedDir], { stdio: ['pipe', 'pipe', 'pipe'] });
     let writerErr = '';
@@ -153,6 +181,13 @@ test('LivingGlassShelf and Sitka.WallpaperFeed offscreen lifecycle', { skip: ski
         + `    readonly property string feedDir: ${JSON.stringify(feedDir)}\n`
         + `    readonly property url wallpaperUrl: ${JSON.stringify(pathToFileURL(pngPath).href)}\n`
         + `    readonly property string controlUrl: ${JSON.stringify(`http://127.0.0.1:${port}`)}\n`
+        + `    readonly property bool renderPixels: ${renderPixels}\n`
+        + `    readonly property url shaderUrl: ${JSON.stringify(pathToFileURL(shaderPath).href)}\n`
+        + `    readonly property url underlay: ${JSON.stringify(underlay)}\n`
+        + `    readonly property url blendReference: ${JSON.stringify(blendReference)}\n`
+        + `    readonly property url black: ${JSON.stringify(black)}\n`
+        + `    readonly property var referenceUrls: ${JSON.stringify(referenceUrls)}\n`
+        + `    readonly property string evidenceDir: ${JSON.stringify(process.env.SITKA_LIVING_GLASS_EVIDENCE ?? '')}\n`
         + `}\n`
     );
 
@@ -164,7 +199,14 @@ test('LivingGlassShelf and Sitka.WallpaperFeed offscreen lifecycle', { skip: ski
         DBUS_SESSION_BUS_ADDRESS: `unix:path=${join(dir, 'no-bus')}`,
     };
     delete env.WAYLAND_DISPLAY;
-    delete env.DISPLAY;
+    if (renderPixels) {
+        env.QT_QPA_PLATFORM = 'xcb';
+        env.QT_QUICK_BACKEND = 'rhi';
+        env.QSG_RHI_BACKEND = 'opengl';
+        env.LIBGL_ALWAYS_SOFTWARE = '1';
+    } else {
+        delete env.DISPLAY;
+    }
 
     const result = await runAsync(qt, ['-input', join(dir, 'tests/qt')], { env });
     const log = result.stdout + result.stderr;
@@ -173,9 +215,10 @@ test('LivingGlassShelf and Sitka.WallpaperFeed offscreen lifecycle', { skip: ski
     assert.match(log, /0 failed, 0 skipped/, log);
     for (const name of [
         'test_01_inactiveAndOff', 'test_02_missingWallpaperFallback',
-        'test_03_validStaticWallpaper', 'test_04_wallpaperFeedLifecycle',
+        'test_03_validStaticWallpaper', 'test_04_vellumPixels', 'test_05_wallpaperFeedLifecycle',
     ]) {
         assert.ok(log.includes(`PASS   : qmltestrunner::LivingGlass::${name}()`), log);
     }
     t.diagnostic(log.match(/Totals: .*/)?.[0] ?? '');
+    for (const line of log.split('\n').filter(s => s.includes('PIXEL_EVIDENCE '))) t.diagnostic(line);
 });

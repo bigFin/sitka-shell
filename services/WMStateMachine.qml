@@ -2,19 +2,8 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 /*
- * WMStateMachine - Event Batching State Machine
- *
- * This singleton batches rapid window manager events and processes them
- * efficiently in 16ms windows (~60fps), preventing UI thrashing.
- *
- * States: Idle -> Collecting -> Processing -> Committing -> Idle
- *
- * Events are coalesced: multiple events of the same type within the
- * batch window are merged, window upserts are keyed by window id, and
- * window closes are kept in order.
- *
- * Niri.qml feeds compositor events here; UI consumers read WindowStore-driven
- * derived models instead of raw compositor arrays.
+ * Batch compositor events for 16ms before publishing through WindowStore.
+ * States: Idle -> Collecting -> Processing -> Committing -> Idle.
  */
 
 import QtQuick
@@ -214,11 +203,21 @@ Singleton {
     }
 
     function coalesceEvents(events) {
-        // Group by event type, keeping closes ordered while coalescing upserts
-        // by window id. Niri reports both opened and changed windows through
-        // WindowOpenedOrChanged, so preserving every upsert creates churn.
-        // A close drops any earlier upsert for the same id (last-write-wins).
-        return ShellParse.coalesceWindowEvents(events, evtWindowClosed, evtWindowOpened);
+        const workspaceEvents = [];
+        const windowEvents = [];
+        for (const event of events) {
+            // A full snapshot supersedes earlier workspace events. Activations
+            // after it must stay ordered: they can affect different outputs.
+            if (event.type === evtWorkspacesChanged && event.data?.workspaces) {
+                workspaceEvents.length = 0;
+                workspaceEvents.push(event);
+            } else if (event.type === evtWorkspaceActivated) {
+                workspaceEvents.push(event);
+            } else {
+                windowEvents.push(event);
+            }
+        }
+        return ShellParse.coalesceWindowEvents(windowEvents, evtWindowClosed, evtWindowOpened).concat(workspaceEvents);
     }
 
     function applyEvent(event) {
@@ -251,12 +250,16 @@ Singleton {
 
         let changed = false;
         const workspaces = data.workspaces;
+        const slotsById = {};
+        let focusedSlot = -1;
 
         for (let i = 0; i < workspaces.length && i < WindowStore.maxWorkspaces; i++) {
             const ws = workspaces[i];
             const slot = WindowStore.workspaceBuffer[i];
+            slotsById[ws.id] = i;
+            if (ws.is_focused)
+                focusedSlot = i;
 
-            // Check if anything changed
             if (!slot.valid || slot.id !== ws.id || slot.idx !== ws.idx || slot.name !== (ws.name || "") || slot.output !== (ws.output || "") || slot.isActive !== (ws.is_active || false) || slot.isFocused !== (ws.is_focused || false)) {
                 slot.valid = true;
                 slot.id = ws.id;
@@ -266,12 +269,6 @@ Singleton {
                 slot.isActive = ws.is_active || false;
                 slot.isFocused = ws.is_focused || false;
 
-                WindowStore.workspaceIdToSlot[ws.id] = i;
-
-                if (ws.is_focused) {
-                    WindowStore.focusedWorkspaceSlot = i;
-                }
-
                 changed = true;
             }
         }
@@ -279,16 +276,18 @@ Singleton {
         // Invalidate unused slots
         for (let i = workspaces.length; i < WindowStore.maxWorkspaces; i++) {
             if (WindowStore.workspaceBuffer[i].valid) {
-                const oldId = WindowStore.workspaceBuffer[i].id;
                 WindowStore.workspaceBuffer[i].valid = false;
-                delete WindowStore.workspaceIdToSlot[oldId];
-                if (WindowStore.focusedWorkspaceSlot === i) {
-                    WindowStore.focusedWorkspaceSlot = -1;
-                }
                 changed = true;
             }
         }
 
+        // Publish the new map after all slots are updated, including moved IDs.
+        if (changed)
+            WindowStore.workspaceIdToSlot = slotsById;
+        if (WindowStore.focusedWorkspaceSlot !== focusedSlot) {
+            WindowStore.focusedWorkspaceSlot = focusedSlot;
+            changed = true;
+        }
         lastEventWorkspaceChanged = changed;
         return changed;
     }
@@ -301,29 +300,26 @@ Singleton {
         if (slot === undefined)
             return false;
 
-        const target = WindowStore.workspaceBuffer[slot];
-        const shouldFocus = data.focused || false;
+        const output = WindowStore.workspaceBuffer[slot].output;
         let changed = false;
 
-        // Clear previous focus
+        // Niri activation changes one output's active workspace. It only
+        // changes global focus when the event's focused flag is set.
         for (let i = 0; i < WindowStore.maxWorkspaces; i++) {
             const ws = WindowStore.workspaceBuffer[i];
-            if (i !== slot && ws.valid && ws.output === target.output) {
-                if (ws.isActive || ws.isFocused) {
-                    ws.isActive = false;
-                    ws.isFocused = false;
-                    changed = true;
-                }
+            if (!ws.valid)
+                continue;
+            const activated = i === slot;
+            if (ws.output === output && ws.isActive !== activated) {
+                ws.isActive = activated;
+                changed = true;
+            }
+            if (data.focused && ws.isFocused !== activated) {
+                ws.isFocused = activated;
+                changed = true;
             }
         }
-
-        // Set new focus
-        if (!target.isActive || target.isFocused !== shouldFocus) {
-            target.isActive = true;
-            target.isFocused = shouldFocus;
-            changed = true;
-        }
-        if (WindowStore.focusedWorkspaceSlot !== slot) {
+        if (data.focused && WindowStore.focusedWorkspaceSlot !== slot) {
             WindowStore.focusedWorkspaceSlot = slot;
             changed = true;
         }

@@ -18,6 +18,9 @@ Controls.Button {
     property var swatch: []
     property bool selected: false
     property int minimumHeight: 30
+    property var shelfInk: null
+    readonly property color primaryInk: shelfInk?.primary ?? Colours.palette.m3onSurface
+    readonly property color secondaryInk: shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
 
     hoverEnabled: true
     horizontalPadding: Config.appearance.padding.small
@@ -29,9 +32,9 @@ Controls.Button {
     Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click(); }
 
     background: Rectangle {
-        color: Qt.alpha(Colours.palette.m3onSurface, root.down ? 0.15 : root.hovered || root.selected ? 0.08 : 0)
+        color: Qt.alpha(root.primaryInk, root.down ? 0.15 : root.hovered || root.selected ? 0.08 : 0)
         border.width: root.activeFocus ? 1 : 0
-        border.color: Colours.interactionInk
+        border.color: root.shelfInk?.primary ?? Colours.interactionInk
     }
 
     contentItem: RowLayout {
@@ -42,13 +45,13 @@ Controls.Button {
             visible: root.glyph !== ""
             text: root.glyph
             font.pointSize: Config.appearance.font.size.normal
-            color: Colours.palette.m3onSurfaceVariant
+            color: root.secondaryInk
         }
         Rectangle {
             visible: root.swatch.length === 2
             implicitWidth: 13; implicitHeight: 13
             color: root.swatch[0] ?? "transparent"
-            border.color: Colours.palette.m3onSurfaceVariant
+            border.color: root.secondaryInk
             Rectangle {
                 anchors.centerIn: parent
                 width: 5; height: 5; color: root.swatch[1] ?? "transparent"
@@ -60,6 +63,7 @@ Controls.Button {
             StyledText {
                 Layout.fillWidth: true
                 text: root.text
+                color: root.primaryInk
                 font.pointSize: Config.appearance.font.size.small
                 font.weight: Font.Medium
                 wrapMode: !root.reading || root.actionLabel ? Text.Wrap : Text.NoWrap
@@ -68,7 +72,7 @@ Controls.Button {
                 Layout.fillWidth: true
                 visible: root.annotation !== ""
                 text: root.annotation
-                color: Colours.palette.m3onSurfaceVariant
+                color: root.secondaryInk
                 wrapMode: Text.Wrap
             }
         }
@@ -78,7 +82,7 @@ Controls.Button {
             visible: root.reading !== ""
             text: root.reading
             font.pointSize: Config.appearance.font.size.small
-            color: Colours.palette.m3onSurfaceVariant
+            color: root.secondaryInk
             horizontalAlignment: Text.AlignRight
             wrapMode: Text.Wrap
         }
@@ -86,7 +90,7 @@ Controls.Button {
             visible: root.trailingIcon !== ""
             text: root.trailingIcon
             font.pointSize: Config.appearance.font.size.normal
-            color: root.selected ? Colours.interactionInk : Colours.palette.m3onSurfaceVariant
+            color: root.selected ? root.shelfInk?.primary ?? Colours.interactionInk : root.secondaryInk
         }
     }
 }

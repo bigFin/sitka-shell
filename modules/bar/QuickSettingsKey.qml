@@ -22,7 +22,7 @@ OptionalBarKey {
         anchors.centerIn: parent
         text: "settings"
         font.pointSize: 12
-        color: key.selected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+        color: key.selected ? Colours.palette.m3onPrimary : key.exposedInk?.primary ?? Colours.palette.m3onSurface
         Accessible.ignored: true
     }
 }

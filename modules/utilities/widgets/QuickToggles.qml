@@ -8,6 +8,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    property var shelfInk: null
 
     spacing: Config.appearance.spacing.small
 
@@ -15,7 +16,7 @@ ColumnLayout {
         text: qsTr("Quick Toggles")
         font.weight: 600
         font.pointSize: Config.appearance.font.size.normal
-        color: Colours.palette.m3onSurface
+        color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
     }
 
     // Toggle grid - 2 columns
@@ -79,6 +80,7 @@ ColumnLayout {
         required property bool active
         property string subtitle: ""
         objectName: "quickSettingsToggle:" + label
+        shelfInk: root.shelfInk
         text: label
         annotation: subtitle
         selected: active

@@ -5,11 +5,11 @@
 #include <QtQuick/qsgtextureprovider.h>
 #include <qfile.h>
 #include <qrunnable.h>
+#include <qthread.h>
 #include <algorithm>
-#include <cstring>
+#include <cerrno>
 #include <fcntl.h>
 #include <memory>
-#include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -18,6 +18,8 @@
 namespace sitka {
 using namespace wallpaper_feed;
 namespace {
+
+constexpr int kDiscoveryIntervalMs = 250;
 
 uint64_t monotonicNowNs() {
     struct timespec ts {};
@@ -36,51 +38,100 @@ bool isSafeOutputName(const QString& name) {
     return true;
 }
 
-bool readHeaderSeqlock(const Control* ctrl, Control& out, uint64_t& seqOut, int maxAttempts) {
-    for (int i = 0; i < maxAttempts; ++i) {
-        const uint64_t seq1 = __atomic_load_n(&ctrl->seq, __ATOMIC_ACQUIRE);
-        if ((seq1 & 1ULL) != 0) continue;
-        std::memcpy(&out, ctrl, sizeof(Control));
-        __atomic_thread_fence(__ATOMIC_ACQUIRE);
-        if (__atomic_load_n(&ctrl->seq, __ATOMIC_ACQUIRE) == seq1) { seqOut = seq1; return true; }
-    }
-    return false;
+// A writer may truncate even while a read is in flight. Unlike an mmap access,
+// pread returns a short read (not SIGBUS) when it encounters the new end of file.
+bool readAt(int fd, void* dst, size_t bytes, off_t offset) {
+    ssize_t count;
+    do { count = ::pread(fd, dst, bytes, offset); } while (count < 0 && errno == EINTR);
+    return count == static_cast<ssize_t>(bytes);
 }
+
+off_t currentFeedSize(int fd, const QByteArray& path) {
+    struct stat opened {}, named {};
+    if (fd < 0 || ::fstat(fd, &opened) != 0 || ::lstat(path.constData(), &named) != 0 ||
+        !S_ISREG(named.st_mode) || opened.st_dev != named.st_dev || opened.st_ino != named.st_ino)
+        return 0;
+    return opened.st_size;
+}
+
+pid_t writerPid(int fd) {
+    struct flock lock {};
+    lock.l_type = F_RDLCK; // Only a competing write lock proves a producer is present.
+    lock.l_whence = SEEK_SET;
+    return ::fcntl(fd, F_GETLK, &lock) == 0 && lock.l_type == F_WRLCK ? lock.l_pid : 0;
+}
+
+bool validLayout(const Control& frame) {
+    return frame.magic == kMagic && frame.version == kVersion &&
+           frame.width >= kMinDim && frame.width <= kMaxWidth &&
+           frame.height >= kMinDim && frame.height <= kMaxHeight && frame.stride == frame.width * 4u;
+}
+
+bool stampIsFresh(uint64_t stamp, int maxAgeMs) {
+    const uint64_t now = monotonicNowNs();
+    return stamp != 0 && stamp <= now && now - stamp <= static_cast<uint64_t>(maxAgeMs) * 1'000'000ULL;
+}
+
+class FeedNode : public QSGSimpleTextureNode {
+public:
+    void setFrame(const std::shared_ptr<QSGTexture>& texture) {
+        setTexture(texture.get());
+        m_frame = texture;
+    }
+private:
+    // The renderer can still visit a previously painted node during sync,
+    // including when a now-invisible item has not had its paint node updated.
+    std::shared_ptr<QSGTexture> m_frame;
+};
 
 } // namespace
 
 class WallpaperFeed::TextureProvider : public QSGTextureProvider {
 public:
     [[nodiscard]] QSGTexture* texture() const override { return m_texture.get(); }
-    void setTexture(std::unique_ptr<QSGTexture> tex) {
-        if (m_texture.get() == tex.get()) return;
-        m_texture = std::move(tex);
+    [[nodiscard]] const std::shared_ptr<QSGTexture>& frame() const { return m_texture; }
+    void setTexture(std::shared_ptr<QSGTexture> tex, QQuickWindow* window) {
+        if (m_texture == tex) return;
+        auto previous = std::exchange(m_texture, std::move(tex));
+        // A ShaderEffect can still refer to the old provider texture until its
+        // own node is synchronized in response to textureChanged.
+        if (previous)
+            window->scheduleRenderJob(QRunnable::create([previous = std::move(previous)]() mutable { previous.reset(); }),
+                                      QQuickWindow::AfterSynchronizingStage);
         emit textureChanged();
     }
 private:
-    std::unique_ptr<QSGTexture> m_texture;
+    std::shared_ptr<QSGTexture> m_texture;
 };
 
 WallpaperFeed::WallpaperFeed(QQuickItem* parent) : QQuickItem(parent) {
     setFlag(ItemHasContents, true);
-    m_timer.setInterval(m_pollIntervalMs);
     connect(&m_timer, &QTimer::timeout, this, &WallpaperFeed::poll);
+    if (window()) itemChange(ItemSceneChange, ItemChangeData(window()));
 }
 
 WallpaperFeed::~WallpaperFeed() {
-    disconnect(m_invalidatedConn); disconnect(m_beforeSyncConn);
-    m_timer.stop(); unmapShm(); releaseResources();
+    m_timer.stop(); closeFeed(); releaseResources();
 }
 void WallpaperFeed::setActive(bool active) {
     if (m_active == active) return;
     m_active = active; emit activeChanged();
-    if (m_active) { m_timer.start(m_pollIntervalMs); poll(); return; }
-    m_timer.stop(); unmapShm(); markNotFresh(true);
+    if (m_active) {
+        resetSource();
+        if (m_active) { updatePollInterval(); m_timer.start(); }
+        return;
+    }
+    m_timer.stop(); closeFeed(); markNotFresh(true);
     if (!m_frameSize.isEmpty()) { m_frameSize = QSize(); emit frameSizeChanged(); }
     if (m_contentGeneration != 0) { m_contentGeneration = 0; emit contentGenerationChanged(); }
 }
 
-void WallpaperFeed::resetSource() { unmapShm(); markNotFresh(false); if (m_active) poll(); }
+void WallpaperFeed::resetSource() {
+    closeFeed();
+    m_feedPath = resolveFeedPath();
+    markNotFresh();
+    if (m_active) poll();
+}
 
 void WallpaperFeed::setOutputName(const QString& outputName) {
     if (m_outputName == outputName) return;
@@ -93,7 +144,7 @@ void WallpaperFeed::setFeedDir(const QString& feedDir) {
 void WallpaperFeed::setPollIntervalMs(int intervalMs) {
     const int clamped = std::max(1, intervalMs);
     if (m_pollIntervalMs == clamped) return;
-    m_pollIntervalMs = clamped; m_timer.setInterval(m_pollIntervalMs); emit pollIntervalMsChanged();
+    m_pollIntervalMs = clamped; updatePollInterval(); emit pollIntervalMsChanged();
 }
 void WallpaperFeed::setMaxAgeMs(int maxAgeMs) {
     const int clamped = std::max(1, maxAgeMs);
@@ -101,6 +152,7 @@ void WallpaperFeed::setMaxAgeMs(int maxAgeMs) {
     m_maxAgeMs = clamped; emit maxAgeMsChanged();
 }
 QSGTextureProvider* WallpaperFeed::textureProvider() const {
+    if (QThread::currentThread() != m_renderThread.load()) return nullptr;
     if (!m_provider) m_provider = new TextureProvider();
     return m_provider;
 }
@@ -117,54 +169,31 @@ QByteArray WallpaperFeed::resolveFeedPath() const {
     return QFile::encodeName(base + u'/' + m_outputName + QStringLiteral("/feed.shm"));
 }
 
-bool WallpaperFeed::ensureMapped() {
-    if (m_arena != nullptr) return true;
-    const QByteArray path = resolveFeedPath();
-    const int fd = path.isEmpty() ? -1 : ::open(path.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    struct stat st {};
-    if (fd < 0 || ::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < static_cast<off_t>(kHeaderBytes)) {
-        if (fd >= 0) ::close(fd);
-        markNotFresh();
-        return false;
-    }
-
-    const auto fileSize = static_cast<size_t>(st.st_size);
-    void* arena = ::mmap(nullptr, fileSize, PROT_READ, MAP_SHARED, fd, 0);
-    if (arena == MAP_FAILED) { ::close(fd); markNotFresh(); return false; }
-
-    Control snap {};
-    uint64_t seq = 0;
-    const bool got = readHeaderSeqlock(static_cast<const Control*>(arena), snap, seq, 8);
-    const bool valid = got && snap.magic == kMagic && snap.version == kVersion &&
-                       snap.width >= kMinDim && snap.width <= kMaxWidth &&
-                       snap.height >= kMinDim && snap.height <= kMaxHeight && snap.stride == snap.width * 4u;
-    const size_t payloadBytes = valid ? size_t(snap.stride) * size_t(snap.height) : 0;
-    if (!valid || fileSize < kHeaderBytes + kSides * payloadBytes) {
-        ::munmap(arena, fileSize); ::close(fd); markNotFresh(); return false;
-    }
-
-    m_fd = fd; m_arena = arena; m_arenaSize = fileSize;
-    m_width = snap.width; m_height = snap.height; m_stride = snap.stride;
-    m_dev = st.st_dev; m_ino = st.st_ino;
-    return true;
+bool WallpaperFeed::openFeed() {
+    if (m_feedPath.isEmpty()) return false;
+    m_fd = ::open(m_feedPath.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    return m_fd >= 0;
 }
 
-void WallpaperFeed::unmapShm() {
-    if (m_arena != nullptr) { ::munmap(m_arena, m_arenaSize); m_arena = nullptr; m_arenaSize = 0; }
-    if (m_fd >= 0) { ::close(m_fd); m_fd = -1; }
-    m_width = m_height = m_stride = 0; m_dev = 0; m_ino = 0; m_hasLastFrame = false;
+void WallpaperFeed::closeFeed() {
+    if (m_fd >= 0) ::close(std::exchange(m_fd, -1));
+    m_discovering = true;
+}
+
+void WallpaperFeed::updatePollInterval() {
+    const int interval = m_discovering ? std::max(kDiscoveryIntervalMs, m_pollIntervalMs) : m_pollIntervalMs;
+    if (m_timer.interval() != interval) m_timer.setInterval(interval);
 }
 
 void WallpaperFeed::markNotFresh(bool forceSceneClear) {
-    const bool wasFresh = m_fresh;
-    m_hasLastFrame = false;
-    {
-        QMutexLocker lock(&m_mutex);
-        m_pendingImage = QImage(); m_dirty = false;
-        if (wasFresh || forceSceneClear) m_clearTexture = true;
+    m_lastFrame = {};
+    const bool wasFresh = std::exchange(m_fresh, false);
+    if (wasFresh || forceSceneClear) {
+        m_pendingImage = {};
+        m_dirty = true;
+        requestSceneUpdate();
     }
-    if (wasFresh) { m_fresh = false; emit freshChanged(); }
-    if (wasFresh || forceSceneClear) requestSceneUpdate();
+    if (wasFresh) emit freshChanged();
 }
 
 void WallpaperFeed::requestSceneUpdate() {
@@ -173,116 +202,122 @@ void WallpaperFeed::requestSceneUpdate() {
 }
 
 void WallpaperFeed::poll() {
-    if (!m_active || !ensureMapped()) return;
-
-    struct flock fl {};
-    fl.l_type = F_WRLCK;
-    fl.l_whence = SEEK_SET;
-    if (::fcntl(m_fd, F_GETLK, &fl) != 0 || fl.l_type == F_UNLCK) {
+    if (!m_active) return;
+    const auto unavailable = [this] {
+        closeFeed();
+        updatePollInterval();
         markNotFresh();
-        const QByteArray path = resolveFeedPath();
-        struct stat st {};
-        if (path.isEmpty() || ::stat(path.constData(), &st) != 0 ||
-            st.st_dev != m_dev || st.st_ino != m_ino || static_cast<size_t>(st.st_size) != m_arenaSize)
-            unmapShm();
-        return;
+    };
+    off_t size = currentFeedSize(m_fd, m_feedPath);
+    if (size == 0) {
+        closeFeed();
+        markNotFresh();
+        if (!m_active || !openFeed()) return unavailable();
+        size = currentFeedSize(m_fd, m_feedPath);
     }
-
-    const auto* ctrl = static_cast<const Control*>(m_arena);
-    const size_t payloadBytes = size_t(m_stride) * size_t(m_height);
-    const uint64_t maxAgeNs = static_cast<uint64_t>(m_maxAgeMs) * 1'000'000ULL;
+    const pid_t pid = writerPid(m_fd);
+    if (size < static_cast<off_t>(kHeaderBytes) || pid <= 0) return unavailable();
 
     for (int attempt = 0; attempt < 4; ++attempt) {
+        uint64_t seq = 0;
+        constexpr off_t seqOffset = offsetof(Control, seq);
         Control snap {};
-        uint64_t seq1 = 0;
-        if (!readHeaderSeqlock(ctrl, snap, seq1, 1)) continue;
-        if (snap.magic != kMagic || snap.version != kVersion ||
-            snap.width != m_width || snap.height != m_height || snap.stride != m_stride) {
-            unmapShm(); markNotFresh(); return;
+        if (!readAt(m_fd, &seq, sizeof(seq), seqOffset) || (seq & 1) != 0 ||
+            !readAt(m_fd, &snap, sizeof(snap), 0) || snap.seq != seq) continue;
+
+        const size_t payload = validLayout(snap) ? size_t(snap.stride) * snap.height : 0;
+        const auto required = static_cast<off_t>(kHeaderBytes + kSides * payload);
+        const bool ready = payload != 0 && size >= required && snap.producer_pid == pid &&
+                           snap.producer_alive != 0 && snap.frame_index != 0 && snap.published_side < kSides;
+        const bool duplicate = m_fresh && snap.producer_pid == m_lastFrame.producer_pid &&
+                               snap.frame_index == m_lastFrame.frame_index && snap.content_gen == m_lastFrame.content_gen &&
+                               snap.width == m_lastFrame.width && snap.height == m_lastFrame.height &&
+                               snap.published_side == m_lastFrame.published_side && seq >= m_lastFrame.seq;
+        QImage image;
+        if (ready && !duplicate && stampIsFresh(snap.stamp_ns, m_maxAgeMs)) {
+            // v1 frames are packed RGBA bytes, already in top-to-bottom row order.
+            image = QImage(static_cast<int>(snap.width), static_cast<int>(snap.height), QImage::Format_RGBA8888);
+            const auto offset = static_cast<off_t>(kHeaderBytes + size_t(snap.published_side) * payload);
+            if (!image.isNull() && !readAt(m_fd, image.bits(), payload, offset)) continue;
         }
-        if (snap.producer_alive == 0 || snap.frame_index == 0 ||
-            snap.stamp_ns == 0 || snap.published_side >= kSides) { markNotFresh(); return; }
-        const uint64_t nowNs = monotonicNowNs();
-        if (nowNs > snap.stamp_ns && (nowNs - snap.stamp_ns) > maxAgeNs) { markNotFresh(); return; }
-        if (m_hasLastFrame && m_fresh &&
-            snap.frame_index == m_lastFrameIndex && snap.content_gen == m_lastContentGen) return;
+        uint64_t after = 0;
+        if (!readAt(m_fd, &after, sizeof(after), seqOffset) || after != seq) continue;
+        if (!ready || writerPid(m_fd) != pid || currentFeedSize(m_fd, m_feedPath) < required) return unavailable();
 
-        QImage image(static_cast<int>(m_width), static_cast<int>(m_height), QImage::Format_RGBA8888);
-        if (image.isNull()) return;
-        const auto* src = static_cast<const uint8_t*>(m_arena) + kHeaderBytes + size_t(snap.published_side) * payloadBytes;
-        if (static_cast<uint32_t>(image.bytesPerLine()) == m_stride) {
-            std::memcpy(image.bits(), src, payloadBytes);
-        } else {
-            for (uint32_t y = 0; y < m_height; ++y)
-                std::memcpy(image.scanLine(static_cast<int>(y)), src + size_t(y) * m_stride, m_stride);
-        }
-        __atomic_thread_fence(__ATOMIC_ACQUIRE);
-        if (__atomic_load_n(&ctrl->seq, __ATOMIC_ACQUIRE) != seq1) continue;
+        m_discovering = false;
+        updatePollInterval();
+        if (!stampIsFresh(snap.stamp_ns, m_maxAgeMs)) return markNotFresh();
+        if (duplicate) { m_lastFrame = snap; return; }
+        if (image.isNull()) break;
 
-        { QMutexLocker lock(&m_mutex); m_pendingImage = std::move(image); m_dirty = true; m_clearTexture = false; }
-        m_lastFrameIndex = snap.frame_index; m_lastContentGen = snap.content_gen; m_hasLastFrame = true;
-
-        const QSize nextSize(static_cast<int>(m_width), static_cast<int>(m_height));
+        const QSize nextSize = image.size();
+        m_pendingImage = std::move(image);
+        m_dirty = true;
+        m_lastFrame = snap;
         if (m_frameSize != nextSize) { m_frameSize = nextSize; emit frameSizeChanged(); }
         if (m_contentGeneration != snap.content_gen) { m_contentGeneration = snap.content_gen; emit contentGenerationChanged(); }
         if (!m_fresh) { m_fresh = true; emit freshChanged(); }
         requestSceneUpdate();
         return;
     }
+    // A busy or wedged writer can leave the sequence odd without releasing its lock.
+    if (writerPid(m_fd) != pid || currentFeedSize(m_fd, m_feedPath) != size) return unavailable();
+    if (m_lastFrame.producer_pid != pid || !stampIsFresh(m_lastFrame.stamp_ns, m_maxAgeMs)) markNotFresh();
 }
 
 void WallpaperFeed::syncTexture() {
-    QQuickWindow* w = window();
-    if (!w) return;
-    QImage upload;
-    bool shouldClear = false;
-    {
-        QMutexLocker lock(&m_mutex);
-        if (m_clearTexture) { shouldClear = true; m_clearTexture = false; m_dirty = false; }
-        else if (m_dirty) { upload = m_pendingImage; m_dirty = false; }
+    m_renderThread.store(QThread::currentThread());
+    if (!m_dirty) return;
+    m_dirty = false;
+    auto* w = window();
+    if (m_pendingImage.isNull()) {
+        if (m_provider) m_provider->setTexture(nullptr, w);
+        return;
     }
-    if (shouldClear) { if (m_provider) m_provider->setTexture(nullptr); return; }
-    if (upload.isNull()) return;
 
-    std::unique_ptr<QSGTexture> tex(w->createTextureFromImage(upload, QQuickWindow::TextureHasAlphaChannel));
+    std::shared_ptr<QSGTexture> tex(w->createTextureFromImage(m_pendingImage, QQuickWindow::TextureHasAlphaChannel));
     if (tex) {
         tex->setFiltering(QSGTexture::Linear);
         tex->setHorizontalWrapMode(QSGTexture::ClampToEdge);
         tex->setVerticalWrapMode(QSGTexture::ClampToEdge);
     }
-    static_cast<TextureProvider*>(textureProvider())->setTexture(std::move(tex));
+    static_cast<TextureProvider*>(textureProvider())->setTexture(std::move(tex), w);
 }
 QSGNode* WallpaperFeed::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
-    syncTexture();
-    QSGTexture* tex = m_provider ? m_provider->texture() : nullptr;
-    if (!tex || width() <= 0.0 || height() <= 0.0) { delete oldNode; return nullptr; }
-    auto* node = static_cast<QSGSimpleTextureNode*>(oldNode);
-    if (!node) { node = new QSGSimpleTextureNode(); node->setOwnsTexture(false); node->setFiltering(QSGTexture::Linear); }
-    node->setTexture(tex); node->setRect(boundingRect());
+    if (!m_provider || !m_provider->frame() || width() <= 0.0 || height() <= 0.0) { delete oldNode; return nullptr; }
+    auto* node = static_cast<FeedNode*>(oldNode);
+    if (!node) { node = new FeedNode(); node->setFiltering(QSGTexture::Linear); }
+    node->setFrame(m_provider->frame()); node->setRect(boundingRect());
     return node;
 }
 
+void WallpaperFeed::invalidateSceneGraph() {
+    m_renderThread.store(nullptr);
+    delete std::exchange(m_provider, nullptr);
+    m_dirty = true; // The current CPU image must be uploaded to the new scene graph.
+}
+
 void WallpaperFeed::releaseResources() {
-    if (!m_provider) return;
-    TextureProvider* provider = std::exchange(m_provider, nullptr);
-    if (QQuickWindow* w = window())
-        w->scheduleRenderJob(QRunnable::create([provider] { delete provider; }), QQuickWindow::BeforeSynchronizingStage);
-    else
-        delete provider;
+    disconnect(m_beforeSyncConn);
+    m_renderThread.store(nullptr);
+    m_dirty = true;
+    if (auto* provider = std::exchange(m_provider, nullptr)) {
+        // Qt calls releaseResources before detaching the item from its old window.
+        QQuickWindow* w = window();
+        Q_ASSERT(w);
+        w->scheduleRenderJob(QRunnable::create([provider] { delete provider; }), QQuickWindow::AfterSynchronizingStage);
+        w->update();
+    }
 }
 
 void WallpaperFeed::itemChange(ItemChange change, const ItemChangeData& value) {
     QQuickItem::itemChange(change, value);
     if (change != ItemSceneChange) return;
-    disconnect(m_invalidatedConn); disconnect(m_beforeSyncConn);
+    disconnect(m_beforeSyncConn);
     if (!value.window) return;
-    m_invalidatedConn = connect(value.window, &QQuickWindow::sceneGraphInvalidated, this,
-                                [this] { delete std::exchange(m_provider, nullptr); }, Qt::DirectConnection);
-    m_beforeSyncConn = connect(value.window, &QQuickWindow::beforeSynchronizing, this,
-                               [this] { if (!isVisible()) syncTexture(); }, Qt::DirectConnection);
-    if (m_active && m_fresh) {
-        { QMutexLocker lock(&m_mutex); if (!m_pendingImage.isNull()) m_dirty = true; }
-        requestSceneUpdate();
-    }
+    // The caller is normally invisible and will not get updatePaintNode().
+    m_beforeSyncConn = connect(value.window, &QQuickWindow::beforeSynchronizing,
+                               this, &WallpaperFeed::syncTexture, Qt::DirectConnection);
+    if (m_fresh) requestSceneUpdate();
 }
 } // namespace sitka

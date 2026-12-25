@@ -8,12 +8,14 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    property var shelfInk: null
 
     readonly property bool hasOutput: !!Audio.sink?.ready && !!Audio.sink?.audio
     readonly property real level: hasOutput ? Audio.volume : 0
     readonly property string reading: hasOutput ? qsTr("%1%").arg(Math.round(level * 100)) : qsTr("Unavailable")
     readonly property bool muted: hasOutput && Audio.muted
-    readonly property color railInk: muted ? Colours.palette.m3onSurfaceVariant : Colours.interactionInk
+    readonly property color railInk: muted ? shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
+        : shelfInk?.primary ?? Colours.interactionInk
 
     function focusRail(): bool {
         if (!slider.enabled) return false;
@@ -27,6 +29,7 @@ ColumnLayout {
         spacing: Config.appearance.spacing.small
         StyledText {
             text: qsTr("Volume")
+            color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
             font.pointSize: Config.appearance.font.size.normal
             font.weight: Font.DemiBold
         }
@@ -60,6 +63,7 @@ ColumnLayout {
 
     FlatButton {
         objectName: "quickSettingsMute"
+        shelfInk: root.shelfInk
         minimumHeight: 27
         Layout.alignment: Qt.AlignRight
         enabled: root.hasOutput

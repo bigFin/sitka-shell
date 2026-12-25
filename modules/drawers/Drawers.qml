@@ -15,6 +15,7 @@ import Sitka
 import QtQuick
 import QtQuick.Effects
 import "../../utils/scripts/drawerState.js" as DrawerState
+import "../../utils/scripts/wallpaperUrl.mjs" as WallpaperUrl
 
 Variants {
     model: Quickshell.screens
@@ -186,7 +187,11 @@ Variants {
                     WallpaperFeed {
                         id: wallpaperFeed
                         visible: false
-                        active: bar.topLayout && Effects.livingGlassEnabled && Papertoy.running
+                        // An external wallpaper manager can own the feed even when
+                        // Sitka's built-in renderer is off.
+                        active: livingGlassShelf.active && livingGlassShelf.rendererSupported
+                            && livingGlassShelf.visible && livingGlassShelf.height > 2
+                        feedDir: Papertoy.runtimeFeedDir
                         outputName: scope.screenName
                     }
 
@@ -206,7 +211,7 @@ Variants {
                         preset: Effects.livingGlassPreset
                         values: Effects.livingGlassValues
                         isDarkTheme: !Colours.light
-                        wallpaperSource: Wallpapers.current
+                        wallpaperSource: WallpaperUrl.wallpaperUrl(Wallpapers.current)
                         feedItem: wallpaperFeed
                     }
 
@@ -365,11 +370,11 @@ Variants {
                 }
 
                 onBarPinnedChanged: {
-                    Visibilities.setBarPinned(scope.modelData.name, barPinned);
+                    Visibilities.setBarPinned(scope.screenName, barPinned);
                 }
 
                 onBarChanged: {
-                    Visibilities.setBarOpen(scope.modelData.name, visibilities.bar);
+                    Visibilities.setBarOpen(scope.screenName, visibilities.bar);
                 }
             }
         }

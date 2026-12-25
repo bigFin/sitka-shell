@@ -9,6 +9,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    property var shelfInk: null
     objectName: "quickSettingsPomodoro"
 
     spacing: Config.appearance.spacing.small
@@ -77,7 +78,7 @@ ColumnLayout {
             text: qsTr("Pomodoro")
             font.weight: 600
             font.pointSize: Config.appearance.font.size.normal
-            color: Colours.palette.m3onSurface
+            color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
         }
 
         Item { Layout.fillWidth: true }
@@ -85,7 +86,7 @@ ColumnLayout {
         StyledText {
             text: qsTr("Session %1").arg(root.currentSession)
             font.pointSize: Config.appearance.font.size.small
-            color: Colours.palette.m3onSurfaceVariant
+            color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
         }
     }
 
@@ -166,6 +167,7 @@ ColumnLayout {
         FlatButton {
             Layout.fillWidth: true
             objectName: "quickSettingsPomodoroPlay"
+            shelfInk: root.shelfInk
             glyph: root.isRunning ? "pause" : "play_arrow"
             text: root.isRunning ? qsTr("Pause") : qsTr("Start")
             onClicked: root.isRunning = !root.isRunning
@@ -173,6 +175,7 @@ ColumnLayout {
 
         FlatButton {
             glyph: "restart_alt"
+            shelfInk: root.shelfInk
             Accessible.name: qsTr("Reset Pomodoro")
             onClicked: {
                 root.isRunning = false
@@ -184,6 +187,7 @@ ColumnLayout {
 
         FlatButton {
             glyph: "skip_next"
+            shelfInk: root.shelfInk
             Accessible.name: qsTr("Skip Pomodoro interval")
             onClicked: {
                 root.remainingSeconds = 0

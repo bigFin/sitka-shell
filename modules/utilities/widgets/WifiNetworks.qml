@@ -8,6 +8,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    property var shelfInk: null
     objectName: "quickSettingsWifi"
     spacing: 2
 
@@ -21,12 +22,14 @@ ColumnLayout {
         spacing: Config.appearance.spacing.small
         FlatButton {
             objectName: "quickSettingsWifiPower"
+            shelfInk: root.shelfInk
             Layout.fillWidth: true
             text: Network.wifiEnabled ? qsTr("Turn Wi-Fi off") : qsTr("Turn Wi-Fi on")
             onClicked: Network.toggleWifi()
         }
         FlatButton {
             objectName: "quickSettingsWifiScan"
+            shelfInk: root.shelfInk
             visible: Network.wifiEnabled
             enabled: !Network.scanning
             text: Network.scanning ? qsTr("Scanning…") : qsTr("Scan")
@@ -41,6 +44,7 @@ ColumnLayout {
         FlatButton {
             required property var modelData
             objectName: "quickSettingsNetwork:" + modelData.ssid
+            shelfInk: root.shelfInk
             Layout.fillWidth: true
             text: modelData.ssid
             glyph: modelData.strength >= 75 ? "signal_wifi_4_bar"
@@ -60,6 +64,6 @@ ColumnLayout {
     StyledText {
         visible: Network.wifiEnabled && !Network.scanning && root.visibleNetworks.length === 0
         text: qsTr("No networks found")
-        color: Colours.palette.m3onSurfaceVariant
+        color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
     }
 }

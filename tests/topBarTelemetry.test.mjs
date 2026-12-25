@@ -13,7 +13,7 @@ test('top bar: independent optional readings, geometry and per-view leases', { s
     stageTopBar(dir);
     writeFileSync(join(dir, 'PullHandle.qml'), readFileSync(new URL('../modules/dashboard/PullHandle.qml', import.meta.url)));
     writeFileSync(join(dir, 'BarCast.qml'), readFileSync(new URL('../modules/drawers/BarCast.qml', import.meta.url)));
-    for (const file of ['tst_barCast.qml', 'tst_dashboardPull.qml', 'tst_topBarTelemetry.qml', 'tst_loadReadings.qml', 'tst_topBarQuota.qml', 'tst_inlineVolume.qml', 'tst_trayAccess.qml', 'tst_quickSettings.qml', 'TestNotifier.qml'])
+    for (const file of ['tst_barCast.qml', 'tst_dashboardPull.qml', 'tst_topBarAppearance.qml', 'tst_topBarTelemetry.qml', 'tst_loadReadings.qml', 'tst_topBarQuota.qml', 'tst_inlineVolume.qml', 'tst_trayAccess.qml', 'tst_quickSettings.qml', 'TestNotifier.qml'])
         writeFileSync(join(dir, file), readFileSync(new URL(`qt/${file}`, import.meta.url)));
     const env = { ...process.env, QT_QPA_PLATFORM: 'offscreen', QT_QPA_PLATFORMTHEME: 'generic', QT_QUICK_BACKEND: 'software' };
     delete env.WAYLAND_DISPLAY; delete env.DISPLAY;
@@ -27,6 +27,8 @@ test('top bar: independent optional readings, geometry and per-view leases', { s
     assert.match(log, /0 failed, 0 skipped/);
     for (const name of ['test_quotaKey', 'test_quotaSegments'])
         assert.ok(log.includes(`PASS   : qmltestrunner::TopBarQuota::${name}()`), log);
+    for (const name of ['test_dashboardDockOutline', 'test_jadeLauncherSharesBarFaceWhenIdle', 'test_launcherLogo', 'test_lightGlassForegroundIsScoped'])
+        assert.ok(log.includes(`PASS   : qmltestrunner::TopBarAppearance::${name}()`), log);
     assert.match(log, /PASS   : qmltestrunner::BarCast::test_exteriorOnly\(\)/);
     assert.match(log, /PASS   : qmltestrunner::TrayAccess::test_listRoutes\(\)/);
     assert.match(log, /PASS   : qmltestrunner::QuickSettings::test_responsiveTarget\(\)/);

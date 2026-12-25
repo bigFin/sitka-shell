@@ -10,6 +10,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    property var shelfInk: null
     objectName: "quickSettingsOutput"
 
     spacing: Config.appearance.spacing.small
@@ -23,7 +24,7 @@ ColumnLayout {
         text: qsTr("Output devices")
         font.weight: 600
         font.pointSize: Config.appearance.font.size.normal
-        color: Colours.palette.m3onSurface
+        color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
     }
 
     Repeater {
@@ -31,6 +32,7 @@ ColumnLayout {
         FlatButton {
             required property var modelData
             objectName: "quickSettingsSink:" + modelData.id
+            shelfInk: root.shelfInk
             Layout.fillWidth: true
             text: modelData.description || modelData.name || qsTr("Unknown output")
             enabled: !!modelData.ready && !!modelData.audio
@@ -44,7 +46,7 @@ ColumnLayout {
     StyledText {
         visible: Audio.sinks.length === 0
         text: qsTr("No output devices")
-        color: Colours.palette.m3onSurfaceVariant
+        color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
     }
 
     // Microphone
@@ -100,7 +102,7 @@ ColumnLayout {
     StyledText {
         visible: streamRepeater.count === 0
         text: qsTr("No apps playing audio")
-        color: Colours.palette.m3onSurfaceVariant
+        color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
         font.pointSize: Config.appearance.font.size.small
     }
 
@@ -124,6 +126,7 @@ ColumnLayout {
         // Mute button
         FlatButton {
             glyph: entry.icon
+            shelfInk: root.shelfInk
             selected: entry.muted
             Accessible.name: (entry.muted ? qsTr("Unmute %1") : qsTr("Mute %1")).arg(entry.label)
             onClicked: entry.muteRequested(!entry.muted)
@@ -137,7 +140,7 @@ ColumnLayout {
             StyledText {
                 text: entry.label
                 font.pointSize: Config.appearance.font.size.small
-                color: Colours.palette.m3onSurface
+                color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -167,7 +170,7 @@ ColumnLayout {
             text: `${Math.round(entry.volume * 100)}%`
             font.pointSize: Colours.instrumentTop ? Config.appearance.font.size.normal : Config.appearance.font.size.small
             font.family: Config.appearance.font.family.mono
-            color: Colours.palette.m3onSurfaceVariant
+            color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
             Layout.preferredWidth: 40
             horizontalAlignment: Text.AlignRight
         }

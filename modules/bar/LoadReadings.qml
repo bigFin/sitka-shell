@@ -11,6 +11,7 @@ Row {
     required property real slotWidth
     required property font labelFont
     required property var telemetry
+    property color captionInk: Colours.palette.m3onSurface
     spacing: 8
     visible: slotsAvailable > 0
 
@@ -61,7 +62,7 @@ Row {
             id: caption
             text: reading.text
             font: root.labelFont
-            color: Colours.palette.m3onSurface
+            color: root.captionInk
             Accessible.ignored: true
         }
         Rectangle {

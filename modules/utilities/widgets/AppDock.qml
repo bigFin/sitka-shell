@@ -12,6 +12,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    property var shelfInk: null
 
     signal appActivated()
 
@@ -62,7 +63,7 @@ ColumnLayout {
             text: qsTr("Apps")
             font.weight: 600
             font.pointSize: Config.appearance.font.size.normal
-            color: Colours.palette.m3onSurface
+            color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
         }
 
         Item { Layout.fillWidth: true }
@@ -70,7 +71,7 @@ ColumnLayout {
         StyledText {
             text: qsTr("%1 running").arg(runningApps.length)
             font.pointSize: Config.appearance.font.size.smaller
-            color: Colours.palette.m3onSurfaceVariant
+            color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
         }
     }
 
@@ -132,7 +133,7 @@ ColumnLayout {
     StyledText {
         visible: runningApps.length === 0 && pinnedNotRunning.length === 0
         text: qsTr("No apps")
-        color: Colours.palette.m3onSurfaceVariant
+        color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
         font.pointSize: Config.appearance.font.size.small
     }
 

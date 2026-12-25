@@ -70,6 +70,12 @@ const PARAM_BY_KEY = Object.freeze(paramMap);
 const isValidPresetId = id => typeof id === "string" && hasOwn(LIVING_GLASS_PRESETS, id);
 const isEnabledPresetId = id => isValidPresetId(id) && LIVING_GLASS_PRESETS[id].enabled;
 
+// Light themes use warm vellum and a dusty-rose rim for dark foreground ink.
+const VELLUM_BAR = Object.freeze([0.98, 0.93, 0.87]);
+const VELLUM_DRAWER = Object.freeze([0.94, 0.85, 0.79]);
+const VELLUM_RIM = Object.freeze([0.73, 0.48, 0.52]);
+const JADE_RIM = Object.freeze([0.68, 0.83, 0.73]);
+
 function cleanParameter(param, rawValue, presetDefault) {
     if (typeof rawValue !== "number" || !Number.isFinite(rawValue))
         return roundTo(Math.max(param.min, Math.min(presetDefault, param.max)), 8);
@@ -148,6 +154,8 @@ export function resolveLivingGlassUniforms(presetId, values, options = {}) {
             frost: 0,
             cornerRadius: 0,
             inkLimitStrength: 0,
+            inkLiftStrength: 0,
+            rimRgb: [0, 0, 0],
         };
     }
 
@@ -162,12 +170,14 @@ export function resolveLivingGlassUniforms(presetId, values, options = {}) {
     return {
         enabled: true,
         preset: preset.id,
-        barTint: [preset.barRgb[0], preset.barRgb[1], preset.barRgb[2], barAlpha],
-        drawerTint: [preset.drawerRgb[0], preset.drawerRgb[1], preset.drawerRgb[2], drawerAlpha],
+        barTint: [...(isDarkTheme ? preset.barRgb : VELLUM_BAR), barAlpha],
+        drawerTint: [...(isDarkTheme ? preset.drawerRgb : VELLUM_DRAWER), drawerAlpha],
         optics: [preset.lipWidth, roundTo(clean.refraction * 16.0, 1), roundTo(clean.edgeLight * 0.75, 6), preset.depthRampPx],
         frost: roundTo(clean.frost, 6),
         cornerRadius: preset.cornerRadius,
         inkLimitStrength: isDarkTheme ? 1.0 : 0.0,
+        inkLiftStrength: isDarkTheme ? 0.0 : 1.0,
+        rimRgb: isDarkTheme ? JADE_RIM : VELLUM_RIM,
     };
 }
 

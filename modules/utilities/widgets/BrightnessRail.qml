@@ -10,6 +10,7 @@ ColumnLayout {
     id: root
 
     required property var backlight
+    property var shelfInk: null
     readonly property string reading: visible ? qsTr("%1%").arg(Math.round(slider.confirmedPosition * 100)) : ""
     objectName: "quickSettingsBrightnessRail"
     visible: backlight.available
@@ -26,6 +27,7 @@ ColumnLayout {
         spacing: Config.appearance.spacing.small
         StyledText {
             text: qsTr("Brightness")
+            color: root.shelfInk?.primary ?? Colours.palette.m3onSurface
             font.pointSize: Config.appearance.font.size.normal
             font.weight: Font.DemiBold
         }
@@ -33,7 +35,7 @@ ColumnLayout {
         StyledText {
             objectName: "quickSettingsBrightnessReading"
             text: root.reading
-            color: Colours.interactionInk
+            color: root.shelfInk?.primary ?? Colours.interactionInk
             font.pointSize: Config.appearance.font.size.large
             font.family: Config.appearance.font.family.mono
             font.weight: Font.DemiBold
@@ -46,7 +48,7 @@ ColumnLayout {
         Layout.fillWidth: true
         enabled: root.backlight.available
         level: enabled ? root.backlight.level : 0
-        ink: Colours.interactionInk
+        ink: root.shelfInk?.primary ?? Colours.interactionInk
         Accessible.name: qsTr("Built-in display brightness")
         Accessible.description: root.backlight.writeFailed ? qsTr("%1, couldn’t change brightness").arg(root.reading) : root.reading
         onLevelRequested: value => root.backlight.requestLevel(value)
@@ -59,7 +61,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: root.backlight.writeFailed
         text: qsTr("Couldn’t change brightness")
-        color: Colours.palette.m3onSurfaceVariant
+        color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
         wrapMode: Text.Wrap
     }
 }

@@ -13,16 +13,25 @@ layout(std140, binding = 0) uniform buf {
     vec4 drawerTint;  // RGB + opacity
     vec4 optics;      // lipWidth, refractionPx, edgeLight, depthRampPx (logical px)
     vec4 glassParams; // frost (0..1), cornerRadius (logical px), dpr (>=1), inkLimitStrength (0..1)
+    vec4 rimAndLift;  // rim RGB + light-body ink lift strength (0..1)
+    float hasUnderlay;
 };
 layout(binding = 1) uniform sampler2D wallpaper;
+layout(binding = 2) uniform sampler2D underlay;
 
-vec3 sampleWallpaper(vec2 p)
+vec4 sampleWallpaper(vec2 p)
 {
     vec2 vs = max(viewSize, vec2(1.0));
-    return texture(wallpaper, clamp(p, vec2(0.5), vs - 0.5) / vs).rgb;
+    vec2 uv = clamp(p, vec2(0.5), vs - 0.5) / vs;
+    vec4 top = texture(wallpaper, uv);
+    // Qt uploads premultiplied textures, including WallpaperFeed's RGBA image.
+    // Composite each tap before frost/refraction so alpha edges filter correctly.
+    if (hasUnderlay > 0.0 && top.a < 1.0)
+        top += texture(underlay, uv) * (1.0 - top.a);
+    return top;
 }
 
-vec3 softWallpaper(vec2 p, float radius)
+vec4 softWallpaper(vec2 p, float radius)
 {
     vec2 d = vec2(radius, 0.0);
     return sampleWallpaper(p) * 0.24
@@ -56,6 +65,18 @@ vec3 inkBody(vec3 body, float depth, float weight)
     float excess = energy - knee;
     float compressed = knee + headroom * excess / (headroom + excess);
     return body * mix(1.0, sqrt(compressed / energy), weight);
+}
+
+vec3 vellumBody(vec3 body, float weight)
+{
+    // Soft-knee limit on distance from white, for dark ink over dark wallpaper.
+    vec3 shade = 1.0 - body;
+    float energy = dot(shade * shade, vec3(0.2126, 0.7152, 0.0722));
+    float excess = energy - 0.045;
+    if (excess <= 0.0 || weight <= 0.0)
+        return body;
+    float compressed = 0.045 + 0.023 * excess / (0.023 + excess);
+    return 1.0 - shade * mix(1.0, sqrt(compressed / energy), weight);
 }
 
 void main()
@@ -137,7 +158,7 @@ void main()
     vec4 tint = mix(barTint, drawerTint, depth);
     float frost = clamp(glassParams.x, 0.0, 1.0);
     float blurRadius = mix(mix(0.8, 5.0, frost), mix(1.4, 9.6, frost), depth);
-    vec3 backdrop = softWallpaper(p, blurRadius);
+    vec4 backdrop = softWallpaper(p, blurRadius);
 
     // Distort only the exposed lip with a sharper sample to make refraction legible.
     float bend = clamp(length(displacement), 0.0, 1.0);
@@ -146,8 +167,12 @@ void main()
         backdrop = mix(backdrop, softWallpaper(p + offset, 1.05), bend * 0.88);
     }
 
-    vec3 body = mix(backdrop, tint.rgb, tint.a);
+    // Back any remaining transparency with the local theme tint, not the
+    // unknown scene behind the shelf. Opaque wallpaper samples are unchanged.
+    vec3 backed = backdrop.rgb + tint.rgb * (1.0 - clamp(backdrop.a, 0.0, 1.0));
+    vec3 body = mix(backed, tint.rgb, tint.a);
     float inkWeight = inkZone * clamp(glassParams.w, 0.0, 1.0);
-    vec3 glass = mix(inkBody(body, depth, inkWeight), vec3(0.68, 0.83, 0.73), rim * optics.z);
-    fragColor = vec4(glass * coverage, coverage) * qt_Opacity;
+    body = rimAndLift.w > 0.0 ? vellumBody(body, inkZone * rimAndLift.w) : inkBody(body, depth, inkWeight);
+    vec3 glass = mix(body, rimAndLift.rgb, rim * optics.z);
+    fragColor = vec4(glass, 1.0) * (coverage * qt_Opacity);
 }

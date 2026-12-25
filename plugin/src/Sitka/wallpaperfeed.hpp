@@ -2,15 +2,14 @@
 
 #include <QtQuick/qquickitem.h>
 #include <qimage.h>
-#include <qmutex.h>
 #include <qqmlintegration.h>
 #include <qsize.h>
 #include <qstring.h>
 #include <qtimer.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <sys/types.h>
 
 namespace sitka {
 
@@ -18,6 +17,7 @@ namespace wallpaper_feed {
 
 inline constexpr uint64_t kMagic = 0x5349544B46454544ULL; // "SITKFEED"
 inline constexpr uint32_t kVersion = 1;
+// Two packed, top-down RGBA8 frames follow the header. Alpha is not premultiplied.
 inline constexpr size_t kHeaderBytes = 4096;
 inline constexpr size_t kSides = 2;
 inline constexpr uint32_t kMinDim = 16;
@@ -112,13 +112,18 @@ protected:
     void releaseResources() override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
+private slots:
+    // Called by Qt on the render thread with the GUI thread blocked.
+    void invalidateSceneGraph();
+
 private:
     class TextureProvider;
 
     void poll();
     [[nodiscard]] QByteArray resolveFeedPath() const;
-    [[nodiscard]] bool ensureMapped();
-    void unmapShm();
+    [[nodiscard]] bool openFeed();
+    void closeFeed();
+    void updatePollInterval();
     void resetSource();
     void markNotFresh(bool forceSceneClear = false);
     void requestSceneUpdate();
@@ -136,25 +141,16 @@ private:
     quint64 m_contentGeneration = 0;
 
     int m_fd = -1;
-    void* m_arena = nullptr;
-    size_t m_arenaSize = 0;
-    uint32_t m_width = 0;
-    uint32_t m_height = 0;
-    uint32_t m_stride = 0;
-    dev_t m_dev = 0;
-    ino_t m_ino = 0;
+    QByteArray m_feedPath;
+    bool m_discovering = true;
+    wallpaper_feed::Control m_lastFrame {};
 
-    bool m_hasLastFrame = false;
-    uint64_t m_lastFrameIndex = 0;
-    uint64_t m_lastContentGen = 0;
-
-    mutable QMutex m_mutex;
+    // Shared with the render thread only during Qt's synchronization phase.
     QImage m_pendingImage;
-    bool m_dirty = false;
-    bool m_clearTexture = false;
+    bool m_dirty = true;
 
+    std::atomic<QThread*> m_renderThread { nullptr };
     mutable TextureProvider* m_provider = nullptr;
-    QMetaObject::Connection m_invalidatedConn;
     QMetaObject::Connection m_beforeSyncConn;
 };
 

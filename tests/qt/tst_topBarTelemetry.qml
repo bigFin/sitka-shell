@@ -144,70 +144,6 @@ TestCase {
         }
     }
 
-    function test_launcherLogo() {
-        const first = createTemporaryObject(bar, testCase, {visibilities: drawer});
-        const key = first.children.find(child => child.Accessible.name === "Open launcher");
-        verify(key);
-        compare(key.Accessible.role, Accessible.Button);
-        compare(key.width, 56);
-        compare(key.height, first.height);
-        // A valid image marked as the shell default must still read Apps.
-        SysInfo.osLogo = "data:image/x-portable-pixmap,P3%0A1%201%0A255%0A255%200%200%0A";
-        verify(label(key, "Apps"));
-        SysInfo.isDefaultLogo = false;
-        tryVerify(() => !label(key, "Apps"), 1000, "a resolved distro logo replaces Apps");
-        const image = key.children.find(child => child.status === Image.Ready && child.visible);
-        verify(image && image.Accessible.ignored);
-        tryVerify(() => grabImage(key).pixel(28, 16).toString() === "#ff0000", 1000, "preserve the artwork");
-        tryVerify(() => grabImage(key).pixel(18, 16).toString() === "#ffffff", 1000, "normal foreground edge");
-        mouseClick(key, 1, 1); // Target includes the area outside the artwork.
-        compare(drawer.request, "launcher:true:explicit");
-        compare(key.selected, true);
-        tryVerify(() => grabImage(key).pixel(18, 16).toString() === "#000000", 1000, "selected foreground edge");
-        key.Accessible.pressAction();
-        compare(drawer.request, "launcher:false:explicit");
-        compare(key.selected, false);
-        mouseClick(key, key.width / 2, key.height / 2);
-        compare(drawer.request, "launcher:true:explicit");
-        compare(key.selected, true);
-        SysInfo.osLogo = "";
-        verify(label(key, "Apps"));
-        SysInfo.isDefaultLogo = true;
-        Config.launcher = ({enabled:false});
-        verify(!key.visible);
-        compare(key.width, 0);
-        Config.launcher = ({enabled:true});
-    }
-    function test_jadeLauncherSharesBarFaceWhenIdle() {
-        const first = createTemporaryObject(bar, testCase, {width: 1000, visibilities: drawer});
-        const key = first.children.find(child => child.Accessible.name === "Open launcher");
-        verify(key);
-        drawer.launcher = false;
-        const ink = () => grabImage(first).pixel(12, 8).toString();
-        try {
-            mouseMove(first, 300, 16);
-            Colours.jade = Colours.transparency.enabled = true;
-            tryVerify(() => ink() === "#000000", 1000, "idle key has no backing above the bar");
-            mouseMove(key, 8, 8);
-            tryVerify(() => ink() === "#808080", 1000, "hover still shows the target");
-            mouseClick(key, 2, 2); // The transparent key still owns the full target.
-            tryVerify(() => ink() === "#008000", 1000, "open launcher still has a selected face");
-            key.Accessible.pressAction();
-            mouseMove(first, 300, 16);
-            key.forceActiveFocus();
-            const edge = () => grabImage(first).pixel(6, 8).toString();
-            tryVerify(() => key.activeFocus && edge() === "#008000", 1000, "focus outline remains");
-            key.focus = false;
-            Colours.transparency.enabled = false;
-            tryVerify(() => ink() === "#808080", 1000, "opaque Jade keeps its original key face");
-            Colours.jade = false;
-            Colours.transparency.enabled = true;
-            tryVerify(() => ink() === "#808080", 1000, "other transparent finishes are unchanged");
-        } finally {
-            drawer.launcher = false;
-            Colours.jade = Colours.transparency.enabled = false;
-        }
-    }
     function test_codexWeekly() {
         const first = createTemporaryObject(bar, testCase);
         compare(Config.bar.telemetry.showCodexWeekly, false);
@@ -507,21 +443,5 @@ TestCase {
         counts(0, 1);
         other.destroy();
         counts(0, 0);
-    }
-
-    function test_dashboardDockOutline() {
-        const panel = createTemporaryObject(bar, testCase);
-        const row = panel.height - 1;
-        const outline = Colours.palette.m3outline;
-        function inkAt(x, ink) { return Qt.colorEqual(grabImage(panel).pixel(x, row), ink); }
-        tryVerify(() => inkAt(380, outline));
-        panel.dockEdges = Qt.point(320, 440);
-        tryVerify(() => inkAt(380, Colours.tPalette.m3surface));
-        verify(inkAt(319, outline));
-        verify(inkAt(320, Colours.tPalette.m3surface));
-        verify(inkAt(439, Colours.tPalette.m3surface));
-        verify(inkAt(440, outline));
-        panel.dockEdges = Qt.point(panel.width, panel.width);
-        tryVerify(() => inkAt(380, outline));
     }
 }

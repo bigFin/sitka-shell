@@ -238,6 +238,25 @@ without changing your wallpaper, bar layout, or saved default; **Cancel**
 restores the previous finish. To keep a choice across restarts, set
 `general.theme` in your `shell.json`.
 
+### Living Glass (experimental)
+
+In **Control Center → Effects**, try **Jade Tint** or **Deeper Jade** on the
+top bar and attached Quick Settings drawer. Compare **Desktop** and **Bright**
+before adjusting opacity, frost, refraction, and edge light under **Advanced**.
+If the desktop image is unavailable, the preview labels its sample background.
+
+**Apply** saves your choice in `$XDG_STATE_HOME/sitka/effects.json` (normally
+`~/.local/state/sitka/effects.json`), leaving `shell.json` untouched. **Cancel**
+or **Esc** discards edits. Choose **Off** and apply to restore standard surfaces.
+Glass is off by default.
+
+The effect samples Sitka’s wallpaper, not application windows. A compatible
+wallpaper renderer can also supply live frames. The regular RunePaper setup
+above does not by itself enable this experimental feed. Without a usable
+source or shader, Sitka keeps the standard surfaces.
+
+### Sun workstation presets
+
 The Sun workstation presets share opaque beveled drawers, ordered dither, and short
 directional shadows. Choose a finish:
 

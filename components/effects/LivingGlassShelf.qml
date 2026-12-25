@@ -31,12 +31,12 @@ Item {
             && GraphicsInfo.api !== GraphicsInfo.Null)
     readonly property bool liveFeedReady: Boolean(feedItem && feedItem.fresh)
     readonly property bool wantsStaticWallpaper: active && uniforms.enabled && rendererSupported
-        && !liveFeedReady && String(wallpaperSource).length > 0
-    readonly property bool sourceReady: liveFeedReady
-        || (staticSourceLoader.item !== null && staticSourceLoader.item.ready)
+        && String(wallpaperSource).length > 0
+    readonly property bool staticWallpaperReady: staticSourceLoader.item !== null && staticSourceLoader.item.ready
+    readonly property bool sourceReady: liveFeedReady || staticWallpaperReady
     readonly property var activeWallpaperTexture: liveFeedReady
         ? feedItem
-        : (staticSourceLoader.item ? staticSourceLoader.item.textureProvider : null)
+        : (staticWallpaperReady ? staticSourceLoader.item.textureProvider : null)
 
     readonly property bool drawerOpen: drawerRect.height > 0 && drawerRect.width > 0
     readonly property vector4d shelfBounds: drawerOpen
@@ -119,6 +119,8 @@ Item {
             visible: status !== ShaderEffect.Error
 
             readonly property var wallpaper: root.activeWallpaperTexture
+            readonly property real hasUnderlay: root.liveFeedReady && root.staticWallpaperReady ? 1 : 0
+            readonly property var underlay: hasUnderlay ? staticSourceLoader.item.textureProvider : wallpaper
             readonly property vector2d effectSize: Qt.vector2d(width, height)
             readonly property vector2d viewSize: Qt.vector2d(
                 Math.max(1, root.viewSize.width),
@@ -148,6 +150,12 @@ Item {
                 root.uniforms.cornerRadius,
                 Math.max(1, root.Window.window?.devicePixelRatio ?? 1),
                 root.uniforms.inkLimitStrength
+            )
+            readonly property vector4d rimAndLift: Qt.vector4d(
+                root.uniforms.rimRgb[0],
+                root.uniforms.rimRgb[1],
+                root.uniforms.rimRgb[2],
+                root.uniforms.inkLiftStrength
             )
 
             fragmentShader: root.shaderUrl

@@ -71,6 +71,7 @@ OptionalBarKey {
             labelFont: root.labelFont
             withReset: root.withReset
             selected: root.selected
+            shelfInk: root.exposedInk
         }
     }
     QuotaKeyMark {

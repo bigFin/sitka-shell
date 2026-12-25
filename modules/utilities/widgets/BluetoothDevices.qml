@@ -9,6 +9,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    property var shelfInk: null
     objectName: "quickSettingsBluetooth"
     spacing: 2
 
@@ -43,6 +44,7 @@ ColumnLayout {
         spacing: Config.appearance.spacing.small
         FlatButton {
             objectName: "quickSettingsBluetoothPower"
+            shelfInk: root.shelfInk
             Layout.fillWidth: true
             enabled: !!root.adapter
             text: !root.adapter ? qsTr("No Bluetooth adapter") : root.adapterEnabled ? qsTr("Turn Bluetooth off") : qsTr("Turn Bluetooth on")
@@ -50,6 +52,7 @@ ColumnLayout {
         }
         FlatButton {
             objectName: "quickSettingsBluetoothScan"
+            shelfInk: root.shelfInk
             visible: root.adapterEnabled
             enabled: !root.discovering || root.scanAdapter === root.adapter
             text: !root.discovering ? qsTr("Scan") : enabled ? qsTr("Stop scan") : qsTr("Scanning…")
@@ -72,6 +75,7 @@ ColumnLayout {
         FlatButton {
             required property var modelData
             objectName: "quickSettingsDevice:" + modelData.name
+            shelfInk: root.shelfInk
             Layout.fillWidth: true
             text: modelData.name || qsTr("Unknown device")
             glyph: modelData.type === BluetoothDevice.Headphones || modelData.type === BluetoothDevice.Headset ? "headphones" : "bluetooth"
@@ -89,6 +93,6 @@ ColumnLayout {
     StyledText {
         visible: root.adapterEnabled && root.devices.length === 0
         text: root.discovering ? qsTr("Scanning…") : qsTr("No paired devices")
-        color: Colours.palette.m3onSurfaceVariant
+        color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
     }
 }

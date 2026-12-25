@@ -79,6 +79,53 @@ TestCase {
         keyClick(key ?? Qt.Key_Return);
     }
 
+    function findText(item, text) {
+        if (item.text === text && item.color !== undefined) return item;
+        for (const child of item.children) {
+            const found = findText(child, text);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    function test_lightGlassForegroundPreservesStockAndContainerInk() {
+        const panel = showDrawer();
+        Colours.themeOverride = "EverforestLight";
+        panel.outputName = "eDP-1";
+        BacklightFixture.present = true;
+        const heading = findChild(panel, "quickSettingsHeading");
+        const volume = findChild(panel, "quickSettingsVolumeReading");
+        const brightness = findChild(panel, "quickSettingsBrightnessReading");
+        const wifiRow = row(panel, "wifi");
+        verify(Qt.colorEqual(heading.color, "#d3c2c9"));
+        compare(volume.color, Colours.interactionInk);
+        compare(brightness.color, Colours.interactionInk);
+
+        panel.glassSurface = true;
+        verify(Qt.colorEqual(heading.color, "#28322d"));
+        verify(Qt.colorEqual(volume.color, "#202624"));
+        verify(Qt.colorEqual(brightness.color, "#202624"));
+        verify(Qt.colorEqual(wifiRow.secondaryInk, "#28322d"));
+        press(wifiRow);
+        const network = findChild(panel, "quickSettingsNetwork:" + wifi.ssid);
+        verify(Qt.colorEqual(network.primaryInk, "#202624"));
+        verify(Qt.colorEqual(network.secondaryInk, "#28322d"));
+
+        press(row(panel, "more"));
+        const timer = findText(findChild(panel, "quickSettingsPomodoro"), "25:00");
+        verify(timer);
+        compare(timer.color, Colours.palette.m3onPrimaryContainer);
+
+        panel.glassSurface = false;
+        compare(heading.color, Colours.palette.m3onSurfaceVariant);
+        compare(timer.color, Colours.palette.m3onPrimaryContainer);
+        Colours.themeOverride = "OsakaJade";
+        panel.glassSurface = true;
+        compare(heading.color, Colours.palette.m3onSurfaceVariant);
+        compare(volume.color, Colours.interactionInk);
+        compare(wifiRow.secondaryInk, Colours.palette.m3onSurfaceVariant);
+    }
+
     function test_railConfirmedActionsAndRecovery() {
         const panel = showDrawer();
         const rail = findChild(panel, "quickSettingsVolume"), readout = findChild(panel, "quickSettingsVolumeReading"), mute = findChild(panel, "quickSettingsMute");

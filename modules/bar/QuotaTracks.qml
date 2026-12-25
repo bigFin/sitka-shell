@@ -16,9 +16,10 @@ Item {
     readonly property string logoBase: Paths.config.startsWith("/") && !Paths.config.startsWith("//")
         ? "file://" + Paths.config.split("/").map(encodeURIComponent).join("/") + "/quota-logos/" : ""
     readonly property double minuteMs: Math.floor(Time.date.getTime() / 60000) * 60000
-    readonly property color ink: selected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+    property var shelfInk: null
+    readonly property color ink: selected ? Colours.palette.m3onPrimary : shelfInk?.primary ?? Colours.palette.m3onSurface
     readonly property color fillInk: selected ? ink : Colours.palette.m3primary
-    readonly property color secondaryInk: selected ? ink : Colours.palette.m3onSurfaceVariant
+    readonly property color secondaryInk: selected ? ink : shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
 
     function reading(s) {
         const row = s.row;

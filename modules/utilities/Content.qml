@@ -5,6 +5,7 @@ import qs.services
 import "../../config"
 import "widgets" as Widgets
 import "themeNames.js" as ThemeNames
+import "glassInk.mjs" as GlassInk
 import Quickshell.Bluetooth
 import QtQuick
 import QtQuick.Layouts
@@ -16,6 +17,7 @@ Rectangle {
     signal themeOpened()
     required property var backlight
     property bool glassSurface: false
+    readonly property var shelfInk: GlassInk.exposedInk(glassSurface, Colours.light)
     property string detail: ""
     readonly property bool choosingTheme: detail === "theme"
     readonly property var adapter: Bluetooth.adapters.values[0] ?? null
@@ -47,22 +49,24 @@ Rectangle {
         spacing: 0
 
         StyledText {
+            objectName: "quickSettingsHeading"
             Layout.bottomMargin: Config.appearance.spacing.small
             text: qsTr("Quick Settings")
             font.family: Config.appearance.font.family.mono
             font.pointSize: Config.appearance.font.size.small
             font.weight: Font.DemiBold
-            color: Colours.palette.m3onSurfaceVariant
+            color: root.shelfInk?.secondary ?? Colours.palette.m3onSurfaceVariant
             Accessible.role: Accessible.Heading
             Accessible.name: text
         }
 
-        Widgets.VolumeRail { id: volume; Layout.fillWidth: true }
+        Widgets.VolumeRail { id: volume; Layout.fillWidth: true; shelfInk: root.shelfInk }
         Widgets.BrightnessRail {
             id: brightness
             Layout.fillWidth: true
             Layout.topMargin: Config.appearance.spacing.small
             backlight: root.backlight
+            shelfInk: root.shelfInk
         }
         Rule { Layout.topMargin: Config.appearance.spacing.small }
         StatusRow {
@@ -132,21 +136,22 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: root.detail === "more"
                 spacing: Config.appearance.spacing.small
-                Widgets.QuickToggles { Layout.fillWidth: true }
+                Widgets.QuickToggles { Layout.fillWidth: true; shelfInk: root.shelfInk }
                 Rule {}
-                Widgets.PomodoroTimer { Layout.fillWidth: true }
+                Widgets.PomodoroTimer { Layout.fillWidth: true; shelfInk: root.shelfInk }
                 Rule {}
                 Widgets.AppDock {
                     Layout.fillWidth: true
+                    shelfInk: root.shelfInk
                     onAppActivated: root.appActivated()
                 }
             }
         }
     }
 
-    Component { id: wifiDetails; Widgets.WifiNetworks {} }
-    Component { id: bluetoothDetails; Widgets.BluetoothDevices { adapter: root.adapter } }
-    Component { id: outputDetails; Widgets.VolumeMixer {} }
+    Component { id: wifiDetails; Widgets.WifiNetworks { shelfInk: root.shelfInk } }
+    Component { id: bluetoothDetails; Widgets.BluetoothDevices { adapter: root.adapter; shelfInk: root.shelfInk } }
+    Component { id: outputDetails; Widgets.VolumeMixer { shelfInk: root.shelfInk } }
     Component {
         id: themeDetails
         ThemeChooser {
@@ -170,6 +175,7 @@ Rectangle {
         required property string section
         objectName: "quickSettings:" + section
         Layout.fillWidth: true
+        shelfInk: root.shelfInk
         minimumHeight: 35
         selected: root.detail === section
         trailingIcon: selected ? "expand_less" : "expand_more"

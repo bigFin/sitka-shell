@@ -205,13 +205,19 @@ class Desktop:
     def key(self, key):
         self.run('wtype', '-s', '125', '-k', key, '-s', '100')
 
-    def peek_pixels(self, output):
-        result = sp.run(['grim', '-o', output, '-t', 'ppm', '-'], cwd=self.root, env=self.env,
+    def peek_pixels(self):
+        # Capture both outputs in the same request during the short passive peek.
+        # Only read the 23 scanlines below the bar, not two full desktop frames.
+        stride = WIDTH * len(self.order)
+        result = sp.run(['grim', '-g', f'0,40 {stride}x23', '-t', 'ppm', '-'], cwd=self.root, env=self.env,
                         capture_output=True, timeout=5, check=True)
         magic, dims, depth, data = result.stdout.split(b'\n', 3)
-        assert (magic, dims, depth, len(data)) == (b'P6', f'{WIDTH} {HEIGHT}'.encode(), b'255', WIDTH*HEIGHT*3)
-        # Inside the centered compact plate, below the fixed top bar.
-        return b''.join(data[(y*WIDTH + WIDTH//2-48)*3:(y*WIDTH + WIDTH//2+48)*3] for y in range(40, 63))
+        assert (magic, dims, depth, len(data)) == (b'P6', f'{stride} 23'.encode(), b'255', stride*23*3)
+        pixels = {}
+        for i, output in enumerate(self.order):
+            x = i * WIDTH + WIDTH // 2
+            pixels[output] = b''.join(data[(y*stride+x-48)*3:(y*stride+x+48)*3] for y in range(23))
+        return pixels
 
     def point(self, output, label, min_height):
         def settled():
@@ -344,12 +350,21 @@ def exercise(d, stack):
     wait('initial peer peek has settled', lambda: d.panel(b, flash=False, height=0))
     for own, peer in [(a, b), (b, a)]:
         wait('both drawers are fully retracted', lambda: all(d.panel(o, height=0) for o in OUTPUTS))
-        bare = {o: d.peek_pixels(o) for o in OUTPUTS}
+        bare = d.peek_pixels()
         d.focus(own)
-        wait(f'passive peek on {own}', lambda: d.panel(own, flash=True, owner='', open=False))
-        assert d.panel(peer, flash=False, owner='', open=False), d.state()
-        wait(f'only {own} paints the peek', lambda: d.peek_pixels(own) != bare[own], seconds=.4)
-        assert d.peek_pixels(peer) == bare[peer], f'peer {peer} changed in the compact plate area'
+        def peeking():
+            outputs = d.state().get('outputs', {})
+            if not outputs.get(own, {}).get('flash'):
+                return False
+            assert not outputs[peer]['flash'], outputs
+            assert all(outputs[o]['owner'] == '' and not outputs[o]['open'] for o in OUTPUTS), outputs
+            return True
+        wait(f'passive peek on {own}', peeking)
+        def painted():
+            pixels = d.peek_pixels()
+            assert pixels[peer] == bare[peer], f'peer {peer} changed in the compact plate area'
+            return pixels[own] != bare[own]
+        wait(f'only {own} paints the peek', painted, seconds=.4)
         keys = d.sink(own)['keys']
         d.key('a')
         wait('app receives key during passive peek', lambda: d.sink(own)['keys'] == keys + 'a')

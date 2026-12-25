@@ -23,6 +23,9 @@ Singleton {
     property string preferredLayer: "background"
     readonly property string currentShaderPath: shaderFile.text().trim() || Config.services.papertoy.shaderPath
     readonly property string runtimeFeedDir: {
+        const args = Config.services.papertoy.args;
+        const index = args.indexOf("--feed-dir");
+        if (index >= 0) return args[index + 1] || "";
         const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR");
         return runtimeDir ? `${runtimeDir}/sitka-feed` : "";
     }
@@ -38,7 +41,10 @@ Singleton {
     }
 
     // The packaged CLI has no --layer. Logical layer changes must not restart it.
-    readonly property string launchSpec: enabled && currentShaderPath
+    // Resolve the initial command before starting a wallpaper. Otherwise a
+    // successful probe immediately replaces the first renderer and flashes.
+    readonly property bool waitingForProbe: feedRequested && feedSupportState === 0
+    readonly property string launchSpec: enabled && currentShaderPath && !waitingForProbe
         ? JSON.stringify(["papertoy", currentShaderPath, ...effectiveArgs]) : ""
     property string appliedSpec: ""
     onLaunchSpecChanged: Qt.callLater(reconcile)
@@ -53,6 +59,7 @@ Singleton {
 
     function probeFeedSupport(): void {
         if (!feedRequested || !enabled || feedSupportState !== 0 || feedProbe.running) return;
+        probeTimeout.restart();
         feedProbe.exec(["papertoy", "--help"]);
     }
 
@@ -79,6 +86,14 @@ Singleton {
 
     Loader { id: power; active: root.mode === "auto"; sourceComponent: ExternalPower {} }
     Process { id: renderer }
+    Timer {
+        id: probeTimeout
+        interval: 2000
+        onTriggered: {
+            root.feedSupportState = -1;
+            feedProbe.running = false;
+        }
+    }
     Process {
         id: feedProbe
         property string output: ""
@@ -86,6 +101,8 @@ Singleton {
         stderr: SplitParser { onRead: line => feedProbe.output += line + "\n" }
         onStarted: output = ""
         onExited: code => {
+            probeTimeout.stop();
+            if (root.feedSupportState !== 0) return;
             root.feedSupportState = (code === 0 && output.includes("--feed-dir")) ? 1 : -1;
         }
     }

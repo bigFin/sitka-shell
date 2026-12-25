@@ -3,9 +3,8 @@
 ## Current priorities
 
 - Make screen ownership and drawer placement reliable on multi-monitor setups.
-- Add keyboard dismissal for the dashboard (see the TODO in
-  `modules/dashboard/Wrapper.qml`); launcher and session menu already
-  dismiss with Escape.
+- Verify dashboard focus and placement after physical monitor reconnects
+  and display sleep on Niri.
 - Add Intel GPU utilization if an unprivileged source appears. Temperature
   is already reported through hwmon; whole-GPU load still needs
   `intel_gpu_top` or perf counters, so `usage` stays null by design.
@@ -24,6 +23,8 @@
 - Area-picker client matching uses the compositor-neutral `WMService`
   API on Niri (`modules/areapicker/Picker.qml`); Hypr path kept as-is.
 - Launcher and session menu dismiss with Escape and arrow-key navigation.
+- Dashboard keyboard dismissal and focus handoff are documented in
+  [Dashboard keyboard behavior](docs/dashboard-keyboard.md).
 
 ## Project boundaries
 

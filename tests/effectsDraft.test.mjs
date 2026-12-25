@@ -49,6 +49,8 @@ test("resolveLivingGlassUniforms resolves off, jadeTint, and deeperJade defaults
         frost: 0.50,
         cornerRadius: 7.0,
         inkLimitStrength: 1.0,
+        inkLiftStrength: 0.0,
+        rimRgb: [0.68, 0.83, 0.73],
     });
 
     const deeper = resolveLivingGlassUniforms("deeperJade");
@@ -61,10 +63,20 @@ test("resolveLivingGlassUniforms resolves off, jadeTint, and deeperJade defaults
         frost: 0.65,
         cornerRadius: 7.0,
         inkLimitStrength: 1.0,
+        inkLiftStrength: 0.0,
+        rimRgb: [0.68, 0.83, 0.73],
     });
 
-    const light = resolveLivingGlassUniforms("jadeTint", {}, { isDarkTheme: false });
-    assert.equal(light.inkLimitStrength, 0.0);
+    for (const [preset, dark] of [["jadeTint", jade], ["deeperJade", deeper]]) {
+        const light = resolveLivingGlassUniforms(preset, {}, { isDarkTheme: false });
+        assert.deepEqual(light.barTint, [0.98, 0.93, 0.87, dark.barTint[3]]);
+        assert.deepEqual(light.drawerTint, [0.94, 0.85, 0.79, dark.drawerTint[3]]);
+        assert.deepEqual(light.rimRgb, [0.73, 0.48, 0.52]);
+        assert.equal(light.inkLimitStrength, 0);
+        assert.equal(light.inkLiftStrength, 1);
+        assert.deepEqual(light.optics, dark.optics);
+    }
+    assert.equal(resolveLivingGlassUniforms("off", {}, { isDarkTheme: false }).inkLiftStrength, 0);
 });
 
 test("resolveLivingGlassUniforms enforces drawer opacity floor and slider ranges", () => {

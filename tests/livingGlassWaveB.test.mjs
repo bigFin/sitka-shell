@@ -33,6 +33,7 @@ test('Wave B drawer wiring extends glass to popovers, OSD, and notifications whi
     assert.match(notif, /dockEdge:\s*"none"/);
     assert.match(notif, /border\.width:\s*2[\s\S]*border\.color:\s*Colours\.palette\.m3error/);
     assert.match(notif, /GlassInk\.exposedInk/);
+    assert.match(notif, /secondaryInk:\s*\(cardGlass\.rendering && isCritical && !Colours\.light\)\s*\?\s*primaryInk/);
     assert.doesNotMatch(notif, /component Action:/);
 
     const sessionDir = new URL('../modules/session/', import.meta.url);

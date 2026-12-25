@@ -34,7 +34,10 @@ StyledRect {
     readonly property alias glassRendering: cardGlass.rendering
     readonly property var glassInk: GlassInk.exposedInk(cardGlass.rendering, Colours.light)
     readonly property color primaryInk: glassInk?.primary ?? Colours.palette.m3onSurface
-    readonly property color secondaryInk: glassInk?.secondary ?? Colours.palette.m3onSurfaceVariant
+    // Dark critical glass uses a warmer alert tint; promote secondary ink to primaryInk for WCAG AA (>= 4.5:1).
+    readonly property color secondaryInk: (cardGlass.rendering && isCritical && !Colours.light)
+        ? primaryInk
+        : (glassInk?.secondary ?? Colours.palette.m3onSurfaceVariant)
     property bool expanded
 
     color: cardGlass.rendering ? "transparent"

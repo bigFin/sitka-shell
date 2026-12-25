@@ -18,6 +18,8 @@ add_executable(sitka-cpp-plugin-tests
     "${plugin_src}/filesystemmodel.cpp"
     "${plugin_src}/audiocollector.cpp"
     "${plugin_src}/cutils.cpp"
+    "${plugin_src}/desktopdatabase.cpp"
+    "${plugin_src}/cachingimagemanager.cpp"
 )
 
 target_include_directories(sitka-cpp-plugin-tests PRIVATE "${plugin_src}")

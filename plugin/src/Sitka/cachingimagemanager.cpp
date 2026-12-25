@@ -7,6 +7,7 @@
 #include <qfuturewatcher.h>
 #include <qimagereader.h>
 #include <qpainter.h>
+#include <qsavefile.h>
 #include <qtconcurrentrun.h>
 
 namespace sitka {
@@ -129,10 +130,16 @@ void CachingImageManager::updateSource(const QString& path) {
             return;
         }
 
+        const QString hash = watcher->result();
+        if (hash.isEmpty()) {
+            watcher->deleteLater();
+            return;
+        }
+
         const QString fillMode = m_item->property("fillMode").toString();
         // clang-format off
         const QString filename = QString("%1@%2x%3-%4.png")
-            .arg(watcher->result()).arg(size.width()).arg(size.height())
+            .arg(hash).arg(size.width()).arg(size.height())
             .arg(fillMode == "PreserveAspectCrop" ? "crop" : fillMode == "PreserveAspectFit" ? "fit" : "stretch");
         // clang-format on
 
@@ -201,7 +208,13 @@ void CachingImageManager::createCache(
         }
 
         const QString parent = QFileInfo(cache).absolutePath();
-        if (!QDir().mkpath(parent) || !image.save(cache)) {
+        if (!QDir().mkpath(parent)) {
+            qWarning() << "CachingImageManager::createCache: failed to create directory" << parent;
+            return;
+        }
+
+        QSaveFile out(cache);
+        if (!out.open(QIODevice::WriteOnly) || !image.save(&out, "PNG") || !out.commit()) {
             qWarning() << "CachingImageManager::createCache: failed to save to" << cache;
         }
     });
@@ -209,6 +222,9 @@ void CachingImageManager::createCache(
 
 QString CachingImageManager::sha256sum(const QString& path) {
     QFile file(path);
+    if (!file.exists()) {
+        return "";
+    }
     if (!file.open(QIODevice::ReadOnly)) {
         qWarning() << "CachingImageManager::sha256sum: failed to open" << path;
         return "";

@@ -1,5 +1,7 @@
 #include "audiocollector.hpp"
+#include "cachingimagemanager.hpp"
 #include "cutils.hpp"
+#include "desktopdatabase.hpp"
 #include "filesystemmodel.hpp"
 
 #include <QColor>
@@ -9,10 +11,13 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QImage>
+#include <QImageReader>
 #include <QJSEngine>
 #include <QJSValue>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QSet>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
@@ -29,7 +34,9 @@
 #include <vector>
 
 using sitka::AudioCollector;
+using sitka::CachingImageManager;
 using sitka::CUtils;
+using sitka::DesktopDatabase;
 using sitka::FileSystemModel;
 
 namespace {
@@ -96,6 +103,8 @@ private slots:
     void audioCollectorSpaBufferBoundsAndOffset();
     void audioCollectorConcurrentReadWrite();
     void audioCollectorStartStopRestartNoDeadlock();
+    void desktopDatabaseDestructionInFlightAndThreadAffinity();
+    void cachingImageManagerMissingFileAndDestroyedItem();
 };
 
 void SitkaPluginTests::fileSystemModelRapidSwitchAndEmpty() {
@@ -490,6 +499,82 @@ void SitkaPluginTests::audioCollectorStartStopRestartNoDeadlock() {
         QTest::qWait(50);
     }
     QVERIFY2(destroyTimer.elapsed() < 3000, "AudioCollector destructor timed out / deadlocked");
+}
+
+void SitkaPluginTests::desktopDatabaseDestructionInFlightAndThreadAffinity() {
+    // Rapidly construct, reload, and destroy DesktopDatabase while background scans are in flight.
+    for (int i = 0; i < 8; ++i) {
+        DesktopDatabase db;
+        db.reload();
+    }
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+    QCoreApplication::processEvents();
+
+    DesktopDatabase db;
+    QSignalSpy spy(&db, &DesktopDatabase::applicationsChanged);
+    db.reload();
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+    QCoreApplication::processEvents();
+    QVERIFY(spy.count() >= 1 || QTest::qWaitFor([&spy]() { return spy.count() >= 1; }, 3000));
+
+    QThread* expectedThread = QCoreApplication::instance()->thread();
+    const QList<QObject*> apps = db.applications();
+    for (QObject* app : apps) {
+        QVERIFY(app != nullptr);
+        QCOMPARE(app->thread(), expectedThread);
+        QCOMPARE(app->parent(), static_cast<QObject*>(&db));
+    }
+}
+
+void SitkaPluginTests::cachingImageManagerMissingFileAndDestroyedItem() {
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString cacheDir = temp.filePath(QStringLiteral("cache"));
+    QVERIFY(QDir().mkpath(cacheDir));
+
+    QQuickItem item;
+    item.setWidth(64);
+    item.setHeight(64);
+    item.setProperty("fillMode", QStringLiteral("PreserveAspectCrop"));
+
+    CachingImageManager mgr;
+    mgr.setCacheDir(QUrl::fromLocalFile(cacheDir));
+    mgr.setItem(&item);
+
+    // Missing file must not produce a bogus empty-hash cache entry like "@64x64-crop.png".
+    mgr.setPath(temp.filePath(QStringLiteral("does-not-exist.png")));
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+    QCoreApplication::processEvents();
+    QVERIFY(mgr.cachePath().isEmpty());
+    QVERIFY(QDir(cacheDir).entryList(QDir::Files).isEmpty());
+
+    // Valid PNG produces an atomic, readable cached PNG.
+    const QString validPng = temp.filePath(QStringLiteral("valid.png"));
+    QVERIFY(writeSolidPng(validPng, QColor(0x2e, 0x8b, 0x67), 96, 96));
+    mgr.setPath(validPng);
+    QVERIFY(QTest::qWaitFor([&mgr]() { return !mgr.cachePath().isEmpty(); }, 3000));
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+    QCoreApplication::processEvents();
+    QVERIFY(mgr.cachePath().isLocalFile());
+    QImageReader cachedReader(mgr.cachePath().toLocalFile());
+    QVERIFY(cachedReader.canRead());
+    QCOMPARE(cachedReader.size(), QSize(64, 64));
+
+    // Destroying the QQuickItem while a hash is in flight must not UAF.
+    const QString secondPng = temp.filePath(QStringLiteral("second.png"));
+    QVERIFY(writeSolidPng(secondPng, QColor(0x50, 0x60, 0x70), 80, 80));
+    {
+        auto transient = std::make_unique<QQuickItem>();
+        transient->setWidth(48);
+        transient->setHeight(48);
+        transient->setProperty("fillMode", QStringLiteral("PreserveAspectFit"));
+        mgr.setItem(transient.get());
+        mgr.setPath(secondPng);
+        transient.reset();
+    }
+    QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+    QCoreApplication::processEvents();
+    QCOMPARE(mgr.item(), nullptr);
 }
 
 QTEST_MAIN(SitkaPluginTests)

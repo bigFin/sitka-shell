@@ -1,24 +1,27 @@
 #include "desktopdatabase.hpp"
 
-#include <QStandardPaths>
+#include <QDir>
 #include <QDirIterator>
-#include <QSettings>
-#include <QDebug>
+#include <QMetaObject>
+#include <QPointer>
 #include <QProcess>
-#include <QtConcurrent>
 #include <QRegularExpression>
+#include <QSet>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QThreadPool>
 
 namespace sitka {
 
 DesktopDatabase::DesktopDatabase(QObject* parent) : QObject(parent) {
     // Run scan in background to avoid blocking startup
-    QThreadPool::globalInstance()->start([this] {
-        scan();
-    });
+    startScan();
 }
 
 DesktopDatabase::~DesktopDatabase() {
+    m_scanGeneration.fetch_add(1, std::memory_order_acq_rel);
     qDeleteAll(m_apps);
+    m_apps.clear();
 }
 
 QList<QObject*> DesktopDatabase::applications() const {
@@ -26,14 +29,45 @@ QList<QObject*> DesktopDatabase::applications() const {
 }
 
 void DesktopDatabase::reload() {
-    QThreadPool::globalInstance()->start([this] {
-        scan();
+    startScan();
+}
+
+void DesktopDatabase::startScan() {
+    const quint64 generation = m_scanGeneration.fetch_add(1, std::memory_order_acq_rel) + 1;
+    QPointer<DesktopDatabase> self(this);
+
+    QThreadPool::globalInstance()->start([self, generation] {
+        QList<DesktopEntryData> entries = scanEntries();
+
+        if (!self) {
+            return;
+        }
+
+        QMetaObject::invokeMethod(
+            self,
+            [self, generation, entries = std::move(entries)]() {
+                if (!self || self->m_scanGeneration.load(std::memory_order_acquire) != generation) {
+                    return;
+                }
+
+                QList<QObject*> newApps;
+                newApps.reserve(entries.size());
+                for (const DesktopEntryData& data : entries) {
+                    newApps.append(new DesktopEntryWrapper(data, self));
+                }
+
+                qDeleteAll(self->m_apps);
+                self->m_apps = std::move(newApps);
+                emit self->applicationsChanged();
+            },
+            Qt::QueuedConnection);
     });
 }
 
-void DesktopDatabase::scan() {
-    QList<QObject*> newApps;
+QList<DesktopEntryData> DesktopDatabase::scanEntries() {
+    QList<DesktopEntryData> entries;
     const QStringList dirs = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);
+    static const QRegularExpression fieldCodeRegex(QStringLiteral("%[fFuUick]"));
 
     QSet<QString> seenIds;
 
@@ -43,7 +77,7 @@ void DesktopDatabase::scan() {
         QDirIterator it(dirPath, QStringList() << "*.desktop", QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             const QString path = it.next();
-            
+
             // Calculate ID based on XDG spec (relative path, slash to dash)
             QString relPath = QDir(dirPath).relativeFilePath(path);
             QString id = relPath.replace("/", "-");
@@ -57,14 +91,11 @@ void DesktopDatabase::scan() {
             if (settings.value("Hidden", false).toBool() || settings.value("NoDisplay", false).toBool()) {
                 continue;
             }
-            
+
             // Type must be Application
             if (settings.value("Type").toString() != "Application") {
                 continue;
             }
-
-            // Basic validation for Wine entries: if Icon is invalid, we might want to skip or use default?
-            // We'll just proceed, but we won't crash.
 
             DesktopEntryData data;
             data.id = id;
@@ -84,32 +115,23 @@ void DesktopDatabase::scan() {
             } else if (!iconStr.isEmpty()) {
                 data.icon = QUrl(iconStr); // Theme icon name
             }
-            
+
             // Parse Exec command
             QString exec = data.execString;
             if (exec.isEmpty()) continue;
 
             // Remove field codes like %f, %u, %i, %c, %k
-            exec.remove(QRegularExpression("%[fFuUick]"));
-            
-            // Qt 6 has QProcess::splitCommand
-            // Qt 5 doesn't have static splitCommand.
-            // Since we are on 6.10, we can use it.
+            exec.remove(fieldCodeRegex);
+
             QStringList args = QProcess::splitCommand(exec);
             if (!args.isEmpty()) {
                 data.command = args;
-                newApps.append(new DesktopEntryWrapper(data));
+                entries.append(std::move(data));
             }
         }
     }
 
-    // Update model on main thread
-    QMetaObject::invokeMethod(this, [this, newApps]() mutable {
-        QMutexLocker locker(&m_mutex);
-        qDeleteAll(m_apps);
-        m_apps = newApps;
-        emit applicationsChanged();
-    });
+    return entries;
 }
 
 } // namespace sitka

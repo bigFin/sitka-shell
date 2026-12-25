@@ -1,13 +1,12 @@
 #pragma once
 
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
-#include <QMap>
-#include <QList>
-#include <QMutex>
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
+#include <atomic>
 
 namespace sitka {
 
@@ -58,12 +57,11 @@ signals:
     void applicationsChanged();
 
 private:
-    void scan();
-    void scanDirectory(const QString& path);
-    void parseDesktopFile(const QString& path, const QString& id);
+    void startScan();
+    static QList<DesktopEntryData> scanEntries();
 
-    QList<QObject*> m_apps; // List of DesktopEntryWrapper*
-    QMutex m_mutex;
+    QList<QObject*> m_apps; // List of DesktopEntryWrapper* owned on this object's thread
+    std::atomic<quint64> m_scanGeneration{0};
 };
 
 // Wrapper for QML access since Q_GADGET in QList isn't fully supported in all QML versions nicely without value type dance

@@ -2,6 +2,7 @@
 
 #include <QtQuick/qquickitem.h>
 #include <qobject.h>
+#include <qpointer.h>
 #include <qqmlintegration.h>
 
 namespace sitka {
@@ -46,7 +47,7 @@ signals:
 private:
     QString m_shaPath;
 
-    QQuickItem* m_item;
+    QPointer<QQuickItem> m_item;
     QUrl m_cacheDir;
 
     QString m_path;

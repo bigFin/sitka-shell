@@ -3,18 +3,23 @@
 Sitka Shell is a Niri-first desktop shell built with
 [Quickshell](https://github.com/quickshell/quickshell).
 
-![Osaka Jade’s dark translucent top bar and Usage drawer over a misty conifer forest, showing sample Codex and Claude balances](docs/images/osaka-jade-usage.webp)
+![Osaka Jade’s translucent top bar above a glowing blue jellyfish floating among misty conifers](docs/images/osaka-jade-desktop.webp)
 
 The [Osaka Jade Transparent preset](config/presets/osaka-jade-transparent.json)
-puts the bar at the top. The Usage dashboard above shows sample readings, not a
-connected account. Below, typing `field` in the launcher finds three demo apps;
-Field Notes is selected.
+puts the bar at the top. Below, the launcher finds the demo app **Field Notes**
+without covering the jellyfish.
 
-![Launcher search for “field” with Field Notes selected between Field Atlas and Field Recorder](docs/images/osaka-jade-launcher.webp)
+![Sitka’s launcher showing Field Notes at the bottom of the Gemmarium desktop](docs/images/osaka-jade-launcher.webp)
 
-Prefer a light finish? See [Rose Vellum in Themes and transparency](#themes-and-transparency).
+Both shots pair Sitka with [RunePaper](#animated-wallpapers-with-runepaper).
+The **Gemmarium Turbulent** wallpaper layers a slower, 48-step adaptation of
+[Jaenam’s *Gemmarium*](https://x.com/Jaenam97/status/1994387530024718563)
+([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)) over
+[*Misty conifer forest landscape* on Magnific](https://www.magnific.com/free-photo/misty-conifer-forest-landscape_427022712.htm).
 
-Wallpaper in the Osaka Jade and Rose Vellum screenshots: [*Misty conifer forest landscape* on Magnific](https://www.magnific.com/free-photo/misty-conifer-forest-landscape_427022712.htm).
+Compare the Usage drawer in [Osaka Jade](docs/images/osaka-jade-usage.webp)
+and [Rose Vellum](#themes-and-transparency). Both show sample readings over
+the same forest without the shader.
 
 ## Features
 
@@ -75,6 +80,19 @@ The module installs the shell, writes `~/.config/sitka/shell.json`, and can run
 Sitka Shell as a user service. The service restarts when a rebuild changes the
 package path; do not also launch `sitka-shell` from the compositor startup
 configuration.
+
+### Animated wallpapers with RunePaper
+
+[RunePaper](https://github.com/bigFin/runepaper) is an optional Wayland app for
+previewing and applying animated wallpapers. To try it with Sitka:
+
+1. In Sitka’s **Control Center → Background**, set **Shader Background (Papertoy)**
+   to **Off** so only RunePaper starts a wallpaper renderer.
+2. Run `nix run github:bigFin/runepaper` in your Wayland session.
+3. Select the bundled **Tidelines** shader and click **Apply wallpaper**.
+   You can preview other shaders without changing your desktop.
+
+For a permanent installation, see [RunePaper’s Home Manager setup](https://github.com/bigFin/runepaper#home-manager).
 
 ## Development
 

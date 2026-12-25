@@ -238,22 +238,40 @@ without changing your wallpaper, bar layout, or saved default; **Cancel**
 restores the previous finish. To keep a choice across restarts, set
 `general.theme` in your `shell.json`.
 
-### Living Glass (experimental)
+### Living Glass and VFD instruments (experimental)
 
 In **Control Center → Effects**, try **Jade Tint** or **Deeper Jade** on the
 top bar and attached Quick Settings drawer. Compare **Desktop** and **Bright**
 before adjusting opacity, frost, refraction, and edge light under **Advanced**.
 If the desktop image is unavailable, the preview labels its sample background.
 
-**Apply** saves your choice in `$XDG_STATE_HOME/sitka/effects.json` (normally
-`~/.local/state/sitka/effects.json`), leaving `shell.json` untouched. **Cancel**
-or **Esc** discards edits. Choose **Off** and apply to restore standard surfaces.
-Glass is off by default.
+With Osaka Jade or Rose Vellum and the top bar, open the launcher or Dashboard
+to see the same material. The brief Dashboard peek keeps its original finish.
+Glass also covers notifications, audio and tray popovers, and the outer case
+of the volume and brightness controls.
 
-The effect samples Sitka’s wallpaper, not application windows. A compatible
-wallpaper renderer can also supply live frames. The regular RunePaper setup
-above does not by itself enable this experimental feed. Without a usable
-source or shader, Sitka keeps the standard surfaces.
+**VFD Instruments** gives the clock, load readings, Dashboard meters and
+on-screen controls a vacuum fluorescent display finish. Preview **Noritake
+Cyan**, **Jade Phosphor** or **Amber Avionics**, then adjust phosphor glow,
+anode mesh and unlit segments. VFD works with or without Living Glass.
+
+**Apply** saves your choices in `$XDG_STATE_HOME/sitka/effects.json` (normally
+`~/.local/state/sitka/effects.json`), leaving `shell.json` untouched. **Cancel**
+or **Esc** discards edits. Both effects start off. To restore the original
+appearance from a terminal, run:
+
+```sh
+sitka-ipc call effects disable
+sitka-ipc call effects disableVfd
+```
+
+Living Glass samples Sitka’s wallpaper, not application windows. For animated
+glass, use builds of RunePaper’s companion and PaperToy that both advertise
+`--feed-dir` in their help. Pass `--feed-dir "$XDG_RUNTIME_DIR/sitka-feed"`
+to the companion at startup and leave Sitka’s own PaperToy renderer off.
+For transparent shaders, select the same still image in Sitka that you use
+behind the animation. When the feed stops, glass falls back to that still.
+Without a usable source or shader, Sitka keeps the standard surfaces.
 
 ### Sun workstation presets
 

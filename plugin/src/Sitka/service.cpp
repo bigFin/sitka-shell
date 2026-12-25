@@ -14,24 +14,22 @@ int Service::refCount() {
 }
 
 void Service::ref() {
-    bool needsStart = false;
+    bool crossedZero;
 
     {
         QMutexLocker locker(&m_mutex);
-        if (m_refCount == 0) {
-            needsStart = true;
-        }
+        crossedZero = m_refCount == 0;
         m_refCount++;
     }
     emit refCountChanged();
 
-    if (needsStart) {
-        QMetaObject::invokeMethod(this, &Service::start, Qt::QueuedConnection);
+    if (crossedZero) {
+        QMetaObject::invokeMethod(this, &Service::reconcileRunningState, Qt::QueuedConnection);
     }
 }
 
 void Service::unref() {
-    bool needsStop = false;
+    bool crossedZero;
 
     {
         QMutexLocker locker(&m_mutex);
@@ -39,15 +37,22 @@ void Service::unref() {
             qWarning() << "ServiceRef::unref: attempted to unref service with no active refs";
             return;
         }
-        m_refCount--;
-        if (m_refCount == 0) {
-            needsStop = true;
-        }
+        crossedZero = --m_refCount == 0;
     }
     emit refCountChanged();
 
-    if (needsStop) {
-        QMetaObject::invokeMethod(this, &Service::stop, Qt::QueuedConnection);
+    if (crossedZero) {
+        QMetaObject::invokeMethod(this, &Service::reconcileRunningState, Qt::QueuedConnection);
+    }
+}
+
+void Service::reconcileRunningState() {
+    // Different callers can post their zero-crossing updates out of order.
+    // On the service thread, act on the current count, not the original transition.
+    if (refCount() > 0) {
+        start();
+    } else {
+        stop();
     }
 }
 

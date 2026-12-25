@@ -19,7 +19,8 @@ Searcher {
 
     function setWallpaper(path: string): void {
         actualCurrent = path;
-        Quickshell.execDetached(["bash", "-c", "printf '%s' \"$1\" > \"$2\"", "sitka-shell", path, currentNamePath]);
+        // FileView creates missing parent directories before writing atomically.
+        stateFile.setText(path);
     }
 
     function preview(path: string): void {
@@ -54,12 +55,19 @@ Searcher {
     }
 
     FileView {
+        id: stateFile
         path: root.currentNamePath
+        printErrors: false
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
             root.actualCurrent = text().trim();
         }
+        onLoadFailed: error => {
+            if (error !== FileViewError.FileNotFound)
+                console.warn("Could not load wallpaper state:", error);
+        }
+        onSaveFailed: error => console.warn("Could not save wallpaper state:", error)
     }
 
     FileSystemModel {

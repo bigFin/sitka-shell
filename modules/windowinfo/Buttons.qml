@@ -43,7 +43,7 @@ ColumnLayout {
                     disabled: isCurrent
 
                     function onClicked(): void {
-                        WMService.moveWindowToWorkspace(wsId);
+                        WMService.moveWindowToWorkspace(WMService.isNiri ? modelData : wsId);
                     // Call the collapse function on the CollapsibleSection instance
                     // moveWorkspaceDropdown.collapse();
                     }

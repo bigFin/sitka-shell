@@ -151,7 +151,7 @@ TestCase {
         compare(shelf.wantsStaticWallpaper, false);
 
         hub.viewSize = Qt.size(4000, 2160);
-        compare(shared.textureSize, Qt.size(1920, 1080));
+        compare(shared.textureSize, Qt.size(1920, 1037));
         launcherWrapper.height = 0;
         dashboardWrapper.height = 0;
         compare(hub.staticTexture, shared); // Shelf remains the sole consumer.

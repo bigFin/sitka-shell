@@ -62,9 +62,11 @@ pid_t writerPid(int fd) {
 }
 
 bool validLayout(const Control& frame) {
+    const auto shortEdge = std::min(frame.width, frame.height);
+    const auto longEdge = std::max(frame.width, frame.height);
     return frame.magic == kMagic && frame.version == kVersion &&
-           frame.width >= kMinDim && frame.width <= kMaxWidth &&
-           frame.height >= kMinDim && frame.height <= kMaxHeight && frame.stride == frame.width * 4u;
+           shortEdge >= kMinDim && shortEdge <= kMaxShortEdge && longEdge <= kMaxLongEdge &&
+           frame.stride == frame.width * 4u;
 }
 
 bool stampIsFresh(uint64_t stamp, int maxAgeMs) {

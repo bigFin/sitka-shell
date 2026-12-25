@@ -1,8 +1,12 @@
 #include "audiocollector.hpp"
+#include "audioprovider.hpp"
 #include "cachingimagemanager.hpp"
+#include "cavaprovider.hpp"
 #include "cutils.hpp"
 #include "desktopdatabase.hpp"
 #include "filesystemmodel.hpp"
+#include "service.hpp"
+#include "wallpaperfeed.hpp"
 
 #include <QColor>
 #include <QCoreApplication>
@@ -14,8 +18,10 @@
 #include <QImageReader>
 #include <QJSEngine>
 #include <QJSValue>
+#include <QProcess>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QRegularExpression>
 #include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -23,14 +29,21 @@
 #include <QThread>
 #include <QThreadPool>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <fcntl.h>
 #include <limits>
 #include <memory>
+#include <semaphore>
 #include <thread>
+#include <time.h>
+#include <unistd.h>
+#include <utility>
 #include <vector>
 
 using sitka::AudioCollector;
@@ -87,6 +100,71 @@ private:
     QThread* m_expectedThread;
 };
 
+class ServiceProbe : public sitka::Service {
+public:
+    bool running = false;
+    int stops = 0;
+
+private:
+    void start() override { running = true; }
+    void stop() override { running = false; ++stops; }
+};
+
+struct AudioProbeState {
+    std::atomic<bool> processed{false};
+    bool destroyedOnWorker = false;
+};
+
+class AudioProcessorProbe : public sitka::AudioProcessor {
+public:
+    explicit AudioProcessorProbe(AudioProbeState& state) : m_state(state) {}
+
+    ~AudioProcessorProbe() override {
+        m_state.destroyedOnWorker = QThread::currentThread() == thread() &&
+            QThread::currentThread() != QCoreApplication::instance()->thread();
+    }
+
+private:
+    AudioProbeState& m_state;
+    void process() override { m_state.processed = true; }
+};
+
+class AudioProviderProbe : public sitka::AudioProvider {
+public:
+    explicit AudioProviderProbe(AudioProbeState& state) {
+        m_processor = new AudioProcessorProbe(state);
+        init();
+    }
+};
+
+// F_GETLK only reports other processes' locks. Let the fixture write frames
+// while this process holds the producer lock until its stdin is closed.
+int lockWallpaperFeed(const char* path) {
+    const int fd = ::open(path, O_RDWR | O_CLOEXEC);
+    struct flock lock {};
+    lock.l_type = F_WRLCK;
+    lock.l_whence = SEEK_SET;
+    if (fd < 0 || ::fcntl(fd, F_SETLK, &lock) != 0) return 1;
+    std::puts("ready");
+    std::fflush(stdout);
+    char unused;
+    const auto result = ::read(STDIN_FILENO, &unused, sizeof(unused));
+    ::close(fd);
+    return result == 0 ? 0 : 2;
+}
+
+class WallpaperLockProcess : public QProcess {
+public:
+    ~WallpaperLockProcess() override {
+        if (state() == NotRunning) return;
+        closeWriteChannel();
+        if (!waitForFinished(1000)) {
+            kill();
+            waitForFinished(1000);
+        }
+    }
+};
+
 } // namespace
 
 class SitkaPluginTests : public QObject {
@@ -103,6 +181,10 @@ private slots:
     void audioCollectorSpaBufferBoundsAndOffset();
     void audioCollectorConcurrentReadWrite();
     void audioCollectorStartStopRestartNoDeadlock();
+    void serviceRefCountHandoff();
+    void audioProviderTeardown();
+    void cavaOversizedBarsAndRecovery();
+    void wallpaperFrameOrientationAndBounds();
     void desktopDatabaseDestructionInFlightAndThreadAffinity();
     void cachingImageManagerMissingFileAndDestroyedItem();
 };
@@ -501,6 +583,169 @@ void SitkaPluginTests::audioCollectorStartStopRestartNoDeadlock() {
     QVERIFY2(destroyTimer.elapsed() < 3000, "AudioCollector destructor timed out / deadlocked");
 }
 
+void SitkaPluginTests::serviceRefCountHandoff() {
+    ServiceProbe service;
+    service.ref();
+    QCoreApplication::processEvents();
+    QVERIFY(service.running);
+
+    std::binary_semaphore reachedZero(0);
+    std::binary_semaphore resumeUnref(0);
+    const auto connection = connect(&service, &sitka::Service::refCountChanged, &service, [&] {
+        if (service.refCount() == 0) {
+            reachedZero.release();
+            resumeUnref.acquire();
+        }
+    }, Qt::DirectConnection);
+
+    // Pause the release after it decrements the count but before it posts its
+    // callback. The new owner posts first, reproducing the stale stop order.
+    std::thread release([&] { service.unref(); });
+    reachedZero.acquire();
+    std::thread acquire([&] { service.ref(); });
+    acquire.join();
+    resumeUnref.release();
+    release.join();
+    disconnect(connection);
+
+    QCoreApplication::processEvents();
+    QCOMPARE(service.refCount(), 1);
+    QVERIFY(service.running);
+    QCOMPARE(service.stops, 0);
+
+    service.unref();
+    QCoreApplication::processEvents();
+    QCOMPARE(service.refCount(), 0);
+    QVERIFY(!service.running);
+    QCOMPARE(service.stops, 1);
+
+    service.ref();
+    QCoreApplication::processEvents();
+    QVERIFY(service.running);
+    service.unref();
+    QCoreApplication::processEvents();
+    QVERIFY(!service.running);
+}
+
+void SitkaPluginTests::audioProviderTeardown() {
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("QObject::(killTimer|startTimer)|QObject::~QObject: Timers")));
+    auto* collector = AudioCollector::instance();
+    QCOMPARE(collector->refCount(), 0);
+
+    AudioProbeState idle;
+    { AudioProviderProbe provider(idle); }
+    QVERIFY(idle.destroyedOnWorker);
+    QVERIFY(!idle.processed.load());
+    QCOMPARE(collector->refCount(), 0);
+
+    AudioProbeState active;
+    {
+        AudioProviderProbe provider(active);
+        provider.ref();
+        QTRY_VERIFY(active.processed.load());
+        QCOMPARE(collector->refCount(), 1);
+        // No unref from the caller: the active timer and collector ref must
+        // both be released by the processor destructor on the worker.
+    }
+    QVERIFY(active.destroyedOnWorker);
+    QCOMPARE(collector->refCount(), 0);
+    QCoreApplication::processEvents();
+}
+
+void SitkaPluginTests::cavaOversizedBarsAndRecovery() {
+    constexpr int maxBars = 2048; // AudioCollector supplies 44100 Hz.
+    constexpr int oversized = std::numeric_limits<int>::max();
+    {
+        sitka::CavaProvider provider;
+        provider.setBars(oversized);
+        QCOMPARE(provider.bars(), maxBars);
+        QCOMPARE(provider.values().size(), maxBars);
+    }
+
+    // Drive the processor via its timer connection without needing PipeWire.
+    auto* collector = AudioCollector::instance();
+    const std::array<int16_t, 1> impulse{16384};
+    collector->loadChunk(impulse.data(), static_cast<uint32_t>(impulse.size()));
+    sitka::CavaProcessor processor;
+    processor.init();
+    auto* timer = processor.findChild<QTimer*>();
+    QVERIFY(timer != nullptr);
+    QSignalSpy values(&processor, &sitka::CavaProcessor::valuesChanged);
+
+    for (const auto& [requested, expected] : std::array{std::pair{oversized, maxBars}, std::pair{0, 0}, std::pair{45, 45}}) {
+        QVERIFY(QMetaObject::invokeMethod(&processor, "setBars", Qt::DirectConnection, Q_ARG(int, requested)));
+        QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+        QCOMPARE(values.size(), expected == 0 ? 0 : 1);
+        if (expected == 0) continue;
+        const auto output = values.takeFirst().at(0).value<QVector<double>>();
+        QCOMPARE(output.size(), expected);
+        QVERIFY(std::all_of(output.cbegin(), output.cend(), [](double bar) { return std::isfinite(bar); }));
+        QVERIFY(std::any_of(output.cbegin(), output.cend(), [](double bar) { return bar > 0; }));
+    }
+    collector->clearBuffer();
+}
+
+void SitkaPluginTests::wallpaperFrameOrientationAndBounds() {
+    using namespace sitka::wallpaper_feed;
+
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    QVERIFY(QDir(temp.path()).mkdir(QStringLiteral("DP-1")));
+    QFile file(temp.filePath(QStringLiteral("DP-1/feed.shm")));
+    QVERIFY(file.open(QIODevice::ReadWrite));
+
+    WallpaperLockProcess writer;
+    writer.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--wallpaper-feed-lock"), file.fileName()});
+    QVERIFY(writer.canReadLine() || writer.waitForReadyRead(3000));
+    QCOMPARE(writer.readLine(), QByteArray("ready\n"));
+    QVERIFY(writer.processId() > 0);
+
+    uint64_t frame = 0;
+    const auto publish = [&](uint32_t width, uint32_t height) {
+        timespec now {};
+        if (::clock_gettime(CLOCK_MONOTONIC, &now) != 0) return false;
+        const uint64_t stamp = static_cast<uint64_t>(now.tv_sec) * 1'000'000'000ULL + static_cast<uint64_t>(now.tv_nsec);
+        ++frame;
+        const Control header{kMagic, kVersion, width, height, width * 4u, frame * 2, frame, frame,
+            stamp, 0, 1, static_cast<int32_t>(writer.processId()), 0};
+        const auto bytes = static_cast<qint64>(kHeaderBytes + kSides * size_t(header.stride) * height);
+        return file.resize(bytes) && file.seek(0) && file.write(reinterpret_cast<const char*>(&header), sizeof(header)) == sizeof(header)
+            && file.flush();
+    };
+
+    sitka::WallpaperFeed feed;
+    feed.setFeedDir(temp.path());
+    feed.setOutputName(QStringLiteral("DP-1"));
+    feed.setMaxAgeMs(10000);
+    QVERIFY(publish(1080, 1920));
+    feed.setActive(true);
+    QVERIFY(feed.fresh());
+    QCOMPARE(feed.frameSize(), QSize(1080, 1920));
+    QCOMPARE(feed.contentGeneration(), frame);
+
+    // Both invalid layouts fit the byte budget; the individual edge limits
+    // must still be enforced. Each rejection must allow a valid recovery.
+    QVERIFY(publish(16, 1921));
+    QTRY_VERIFY(!feed.fresh());
+    QCOMPARE(feed.contentGeneration(), frame - 1);
+    QVERIFY(publish(1920, 1080));
+    QTRY_VERIFY(feed.fresh());
+    QCOMPARE(feed.frameSize(), QSize(1920, 1080));
+
+    QVERIFY(publish(1081, 1081));
+    QTRY_VERIFY(!feed.fresh());
+    QCOMPARE(feed.contentGeneration(), frame - 1);
+    QVERIFY(publish(1080, 1920));
+    QTRY_VERIFY(feed.fresh());
+    QCOMPARE(feed.frameSize(), QSize(1080, 1920));
+    QCOMPARE(feed.contentGeneration(), frame);
+
+    writer.closeWriteChannel();
+    QVERIFY(writer.waitForFinished(3000));
+    QCOMPARE(writer.exitCode(), 0);
+    QTRY_VERIFY(!feed.fresh());
+}
+
 void SitkaPluginTests::desktopDatabaseDestructionInFlightAndThreadAffinity() {
     // Rapidly construct, reload, and destroy DesktopDatabase while background scans are in flight.
     for (int i = 0; i < 8; ++i) {
@@ -577,5 +822,12 @@ void SitkaPluginTests::cachingImageManagerMissingFileAndDestroyedItem() {
     QCOMPARE(mgr.item(), nullptr);
 }
 
-QTEST_MAIN(SitkaPluginTests)
+int main(int argc, char** argv) {
+    if (argc == 3 && std::strcmp(argv[1], "--wallpaper-feed-lock") == 0) {
+        return lockWallpaperFeed(argv[2]);
+    }
+    QGuiApplication app(argc, argv);
+    SitkaPluginTests tests;
+    return QTest::qExec(&tests, argc, argv);
+}
 #include "test_plugin.moc"

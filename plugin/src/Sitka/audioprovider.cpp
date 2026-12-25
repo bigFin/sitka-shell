@@ -58,10 +58,12 @@ AudioProvider::AudioProvider(QObject* parent)
 
 AudioProvider::~AudioProvider() {
     if (m_thread) {
-        m_thread->quit();
+        // The processor destructor stops its timer. Let deferred deletion run
+        // on the worker, and only then tell the worker event loop to exit.
+        connect(m_processor, &QObject::destroyed, m_thread, &QThread::quit, Qt::DirectConnection);
+        m_processor->deleteLater();
         m_thread->wait();
-    }
-    if (m_processor) {
+    } else {
         delete m_processor;
     }
 }

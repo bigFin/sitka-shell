@@ -24,6 +24,7 @@ private:
     int m_refCount;
     QMutex m_mutex;
 
+    void reconcileRunningState();
     virtual void start() = 0;
     virtual void stop() = 0;
 };

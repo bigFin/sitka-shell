@@ -2,12 +2,24 @@
 
 #include "audiocollector.hpp"
 #include "audioprovider.hpp"
-#include <cava/cavacore.h>
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <qdebug.h>
 
 namespace sitka {
+namespace {
+
+constexpr int kLowCutoffHz = 50;
+constexpr int kHighCutoffHz = 10000;
+
+int clampBars(int bars, uint32_t sampleRate) {
+    // With the 10 kHz cutoff, the smallest supported FFT has 2048 samples;
+    // cava uses at least 4096 samples above 32500 Hz (44100 Hz by default).
+    return std::clamp(bars, 0, sampleRate > 32500 ? 2048 : 1024);
+}
+
+} // namespace
 
 CavaProcessor::CavaProcessor(QObject* parent)
     : AudioProcessor(parent)
@@ -24,8 +36,8 @@ CavaProcessor::~CavaProcessor() {
 void CavaProcessor::setBars(int bars) {
     if (bars < 0) {
         qWarning() << "CavaProcessor::setBars: bars must be greater than 0. Setting to 0.";
-        bars = 0;
     }
+    bars = clampBars(bars, m_sampleRate);
 
     if (m_bars != bars) {
         m_bars = bars;
@@ -57,7 +69,13 @@ void CavaProcessor::initCava() {
         return;
     }
 
-    m_plan = cava_init(m_bars, static_cast<unsigned int>(m_sampleRate), 1, 1, 0.85, 50, 10000);
+    // The installed API makes cava_plan opaque. Invalid arguments can return a
+    // non-null error plan that is unsafe to execute or destroy, so validate them here.
+    if (m_sampleRate / 2 < kHighCutoffHz || m_sampleRate > 384000) {
+        qWarning() << "CavaProcessor::initCava: unsupported sample rate" << m_sampleRate;
+        return;
+    }
+    m_plan = cava_init(m_bars, m_sampleRate, 1, 1, 0.85, kLowCutoffHz, kHighCutoffHz);
 
     if (!m_plan) {
         qWarning() << "CavaProcessor::initCava: failed to initialise cava plan";
@@ -113,8 +131,8 @@ int CavaProvider::bars() const {
 void CavaProvider::setBars(int bars) {
     if (bars < 0) {
         qWarning() << "CavaProvider::setBars: bars must be greater than 0. Setting to 0.";
-        bars = 0;
     }
+    bars = clampBars(bars, AudioCollector::instance()->sampleRate());
 
     if (m_bars == bars) {
         return;

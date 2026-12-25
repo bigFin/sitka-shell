@@ -69,10 +69,13 @@ Item {
 
             readonly property bool ready: staticWallpaper.status === Image.Ready
             readonly property alias textureProvider: staticTexture
-            readonly property size cappedSize: Qt.size(
-                Math.min(1920, Math.max(1, Math.round(root.viewSize.width))),
-                Math.min(1080, Math.max(1, Math.round(root.viewSize.height)))
-            )
+            readonly property size cappedSize: {
+                const w = Math.max(1, root.viewSize.width);
+                const h = Math.max(1, root.viewSize.height);
+                const portrait = h > w;
+                const scale = Math.min(1, (portrait ? 1080 : 1920) / w, (portrait ? 1920 : 1080) / h);
+                return Qt.size(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+            }
 
             function refreshTexture(): void {
                 if (staticWallpaper.status === Image.Ready)
@@ -106,6 +109,7 @@ Item {
                 textureSize: staticHolder.cappedSize
 
                 Component.onCompleted: staticHolder.refreshTexture()
+                onTextureSizeChanged: staticHolder.refreshTexture()
             }
         }
     }

@@ -98,18 +98,12 @@ Singleton {
         })
 
     function getAppIcon(name: string, fallback: string): string {
-        const icon = DesktopEntries.heuristicLookup(name)?.icon;
-        
-        // Try IconImage first (PNG/SVG files)
-        if (String(icon) !== "undefined")
-            return Quickshell.iconPath(icon, name);
-        
-        // Fallback to MaterialIcon with text label
-        if (fallback !== "undefined")
-            return Quickshell.iconPath(icon, fallback);
-        
-        // Final fallback to MaterialIcon
-        return Quickshell.iconPath(icon, fallback);
+        name = name && name !== "undefined" ? name : "";
+        fallback = fallback && fallback !== "undefined" ? fallback : "";
+        const icon = name ? DesktopEntries.heuristicLookup(name)?.icon : "";
+        if (icon && icon !== "undefined")
+            return Quickshell.iconPath(icon, fallback || name);
+        return fallback ? Quickshell.iconPath(fallback) : "";
     }
 
     function getAppCategoryIcon(name: string, fallback: string): string {

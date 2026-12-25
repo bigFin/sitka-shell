@@ -181,13 +181,12 @@ StyledRect {
             required property var modelData
             width: 30
             height: strip.height
-            label: String(index + 1)
+            label: String(modelData.idx ?? (index + 1))
             enamelKey: Colours.instrumentTop
             shelfInk: root.shelfInk
             selected: modelData.is_active
             description: qsTr("Workspace %1").arg(modelData.name || label)
-            // Niri's CLI takes a name or a one-based *position*, not its internal ID.
-            onTriggered: WMService.switchToWorkspace(WMService.isNiri ? (modelData.name || label) : modelData.id)
+            onTriggered: WMService.switchToWorkspace(WMService.isNiri ? modelData : modelData.id)
         }
     }
 

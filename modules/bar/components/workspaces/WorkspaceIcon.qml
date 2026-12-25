@@ -114,8 +114,12 @@ Item {
             }
             if (mouse.button === Qt.LeftButton) {
                 const thing = root.workspace;
-                if (thing.activeWsId !== thing.wsId)
+                if (WMService.isNiri) {
+                    if (!thing.workspaceData.is_focused)
+                        WMService.switchToWorkspace(thing.workspaceData);
+                } else if (thing.activeWsId !== thing.wsId) {
                     WMService.switchToWorkspace(thing.wsId);
+                }
                 return;
             }
         }

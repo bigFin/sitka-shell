@@ -21,8 +21,8 @@ inline constexpr uint32_t kVersion = 1;
 inline constexpr size_t kHeaderBytes = 4096;
 inline constexpr size_t kSides = 2;
 inline constexpr uint32_t kMinDim = 16;
-inline constexpr uint32_t kMaxWidth = 1920;
-inline constexpr uint32_t kMaxHeight = 1080;
+inline constexpr uint32_t kMaxLongEdge = 1920;
+inline constexpr uint32_t kMaxShortEdge = 1080;
 
 struct Control {
     uint64_t magic;

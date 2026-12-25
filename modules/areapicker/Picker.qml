@@ -38,10 +38,10 @@ MouseArea {
 
     property list<var> clients: {
         if (WMService.isNiri) {
-            // Compositor-neutral path: pixel rects from the shared WMService
-            // API, adapted to the Hypr at/size shape consumed below.
+            // Niri returns output-local rectangles; adapt them to the global
+            // at/size shape consumed below.
             // Floating windows hit-test first, mirroring Hypr ordering.
-            return WMService.getWindowsInScreen(screen.x, screen.y, screen.width, screen.height, root.borderWidth, 0).map(r => {
+            return Niri.getWindowsInScreen(screen.x, screen.y, screen.width, screen.height, root.borderWidth, 0, screen.name).map(r => {
                         const floating = r.window?.is_floating ?? false;
                         return {
                             floating: floating,
@@ -52,8 +52,10 @@ MouseArea {
                         };
                     }).sort((a, b) => b.floating - a.floating);
         }
-        const ws = Hypr.activeToplevel?.workspace?.id ?? Hypr.activeWsId;
-        return Hypr.toplevels.values.filter(c => c.workspace?.id === ws).sort((a, b) => {
+        const ws = Hypr.raw.monitorFor(screen)?.activeWorkspace?.id;
+        if (ws === undefined)
+            return [];
+        return Hypr.raw.toplevels.values.filter(c => c.workspace?.id === ws).sort((a, b) => {
             // Pinned first, then fullscreen, then floating, then any other
             const ac = a.lastIpcObject;
             const bc = b.lastIpcObject;
@@ -178,16 +180,13 @@ MouseArea {
         }
     }
 
-    Connections {
-        target: Hypr
-
-        function onActiveWsIdChanged(): void {
-            root.checkClientRects(root.mouseX, root.mouseY);
-        }
+    onClientsChanged: {
+        if (containsMouse && !pressed)
+            checkClientRects(mouseX, mouseY);
     }
 
     Process {
-        running: true
+        running: !WMService.isNiri
         command: ["hyprctl", "-j", "getoption", "general:border_size"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -201,7 +200,7 @@ MouseArea {
     }
 
     Process {
-        running: true
+        running: !WMService.isNiri
         command: ["hyprctl", "-j", "getoption", "decoration:rounding"]
         stdout: StdioCollector {
             onStreamFinished: {

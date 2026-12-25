@@ -29,6 +29,7 @@ Singleton {
     property bool processUpdating: false
     property bool systemUpdating: false
     property bool gpuUpdating: false
+    property int _gpuPollGeneration: 0
 
     property int metricsPollCount: 0
     property int processPollCount: 0
@@ -138,10 +139,7 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
         metricsStatsProcess.running = false;
         processStatsProcess.running = false;
         systemStatsProcess.running = false;
-        gpuDetectProcess._callback = null;
-        nvidiaStatsProcess._callback = null;
-        gpuDetectProcess.running = false;
-        nvidiaStatsProcess.running = false;
+        cancelGpuPoll();
     }
 
     function resetMetricBaselines() {
@@ -171,13 +169,18 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
         }
     }
     onGpuActiveChanged: {
-        if (!gpuActive) {
-            gpuDetectProcess._callback = null;
-            nvidiaStatsProcess._callback = null;
-            gpuDetectProcess.running = false;
-            nvidiaStatsProcess.running = false;
-            gpuUpdating = false;
-        }
+        if (!gpuActive)
+            cancelGpuPoll();
+    }
+
+    function cancelGpuPoll() {
+        // Invalidate any continuation already queued by an NVIDIA callback.
+        _gpuPollGeneration++;
+        gpuDetectProcess._callback = null;
+        nvidiaStatsProcess._callback = null;
+        gpuDetectProcess.running = false;
+        nvidiaStatsProcess.running = false;
+        gpuUpdating = false;
     }
 
     Process {
@@ -255,15 +258,14 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
     }
 
     function updateGpuStats() {
-        if (!gpuActive || gpuUpdating || IdleService.isIdle || _shuttingDown)
+        // A cancelled process may still be exiting when we wake. Do not
+        // replace its callback until the process has stopped.
+        if (!gpuActive || gpuUpdating || IdleService.isIdle || _shuttingDown || gpuDetectProcess.running || nvidiaStatsProcess.running)
             return;
         gpuUpdating = true;
         gpuPollCount++;
+        const generation = _gpuPollGeneration;
         detectGpus(function (gpuList) {
-            if (root._shuttingDown || !root.gpuActive) {
-                root.gpuUpdating = false;
-                return;
-            }
             const results = [];
             let idx = 0;
             function finish() {
@@ -272,6 +274,8 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
                 root.gpuUpdating = false;
             }
             function step() {
+                if (generation !== root._gpuPollGeneration || root._shuttingDown || IdleService.isIdle)
+                    return;
                 while (idx < gpuList.length) {
                     const curIdx = idx++;
                     const gpu = gpuList[curIdx];
@@ -291,10 +295,7 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
                             } else {
                                 results.push({ vendor: "NVIDIA", name: "NVIDIA GPU", usage: null, temperature: null, memoryUsed: null, memoryTotal: null, card: gpu.card });
                             }
-                            if (!root._shuttingDown && root.gpuActive)
-                                Qt.callLater(step);
-                            else
-                                root.gpuUpdating = false;
+                            Qt.callLater(step);
                         };
                         nvidiaStatsProcess.command = ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu,name,memory.used,memory.total", "--format=csv,noheader,nounits", "-i", String(curIdx)];
                         nvidiaStatsProcess.running = true;
@@ -674,10 +675,7 @@ done | awk -F'|' '!seen[\$6]++ {print \$0}'
                 metricsStatsProcess.running = false;
                 processStatsProcess.running = false;
                 systemStatsProcess.running = false;
-                gpuDetectProcess._callback = null;
-                nvidiaStatsProcess._callback = null;
-                gpuDetectProcess.running = false;
-                nvidiaStatsProcess.running = false;
+                root.cancelGpuPoll();
             } else {
                 root.updateAllStats();
             }

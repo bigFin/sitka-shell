@@ -14,29 +14,6 @@ Singleton {
     property int lastFocusedColumn: -1
     property string scrollDirection: "none" // "left", "right", "none"
 
-    // Workspace management
-    property var wsContextExpanded: false
-    property var wsContextAnchor: null
-    property string wsContextType: "none" // "item", "workspace", "workspaces", "none"
-    property Timer wsAnchorClearTimer: Timer {
-        interval: Appearance.anim.durations.normal // ms, adjust as you like
-        repeat: false
-        onTriggered: {
-            if (root.wsContextAnchor === null) {
-                root.wsContextType = "none";
-            }
-        }
-    }
-
-    onWsContextAnchorChanged: {
-        // cancel any existing countdown
-        wsAnchorClearTimer.stop();
-        // only start timer if it’s null
-        if (wsContextAnchor === null) {
-            wsAnchorClearTimer.start();
-        }
-    }
-
     // Outputs / Monitor management:
     property var outputs: ({})
 
@@ -75,17 +52,26 @@ Singleton {
     property bool _shuttingDown: false
     property bool _eventStreamNeedsSync: false
     property var _pendingMoveTimers: []
+    property var _workspaceSwitches: []
     Component.onCompleted: checkNiriAvailability()
     Component.onDestruction: {
         _shuttingDown = true;
-        wsAnchorClearTimer.stop();
         eventStreamRestartBackoff.stop();
         eventStreamProcess.running = false;
         initialDataQuery.running = false;
         initialOutputsQuery.running = false;
         initialWindowsQuery.running = false;
         initialFocusedWindowQuery.running = false;
+        workspaceSwitchProcess.running = false;
         clearPendingMoveTimers();
+    }
+
+    Process {
+        id: workspaceSwitchProcess
+        onRunningChanged: {
+            if (!running && !root._shuttingDown)
+                Qt.callLater(root.runNextWorkspaceSwitch);
+        }
     }
 
     Process {
@@ -327,8 +313,34 @@ Singleton {
     function getWindowsByWorkspaceId(wsid) { return WindowCollectionModel.getWindowsByWorkspaceId(wsid); }
     function getWindowsByWorkspaceIndex(index) { return WindowCollectionModel.getWindowsByWorkspaceIndex(index); }
 
-    function switchToWorkspace(workspaceId) {
-        return (workspaceId !== undefined && workspaceId !== null) ? runAction("focus-workspace", workspaceId.toString()) : false;
+    function workspaceCliName(workspace) {
+        // Niri parses integer-looking names as indices too. In that case use
+        // the actual index, not the number in the name.
+        return workspace?.name && !/^[+-]?\d+$/.test(workspace.name) ? workspace.name : "";
+    }
+    function workspaceCliIndex(workspace) { return Number.isInteger(workspace?.idx) && workspace.idx > 0 ? String(workspace.idx) : ""; }
+
+    function switchToWorkspace(workspace) {
+        const name = workspaceCliName(workspace);
+        const idx = workspaceCliIndex(workspace);
+        const output = workspace?.output;
+        if (!niriAvailable || _shuttingDown || (!name && !(output && idx)))
+            return false;
+        // Re-focusing an active workspace by index can toggle back to the previous one.
+        _workspaceSwitches.push(workspace.is_active && output ? ["niri", "msg", "action", "focus-monitor", "--", output]
+            : name ? ["niri", "msg", "action", "focus-workspace", "--", name]
+            : ["sh", "-c", 'niri msg action focus-monitor -- "$1" && exec niri msg action focus-workspace -- "$2"', "sitka-workspace", output, idx]);
+        runNextWorkspaceSwitch();
+        return true;
+    }
+
+    function runNextWorkspaceSwitch() {
+        // Serialize clicks so a second click cannot focus a different output
+        // between the first click's focus-monitor and focus-workspace actions.
+        if (_shuttingDown || workspaceSwitchProcess.running || !_workspaceSwitches.length)
+            return;
+        workspaceSwitchProcess.command = _workspaceSwitches.shift();
+        workspaceSwitchProcess.running = true;
     }
 
     function switchToWorkspaceUpDown(string) {
@@ -464,46 +476,38 @@ Singleton {
         return false;
     }
 
-    function moveWindowToWorkspace(workspaceId) {
-        if (!niriAvailable || workspaceId === undefined || workspaceId === null)
+    function moveWindowToWorkspace(workspace) {
+        // The older dashboard passes an ID. Resolve it in the model rather
+        // than forwarding it as a position to Niri.
+        if (workspace != null && typeof workspace !== "object")
+            workspace = WorkspaceModel.currentOutputWorkspaces.find(w => String(w.id) === String(workspace));
+        const name = workspaceCliName(workspace);
+        const reference = name || workspaceCliIndex(workspace);
+        const window = ActiveWindowModel.window;
+        const source = WorkspaceModel.allWorkspaces.find(w => String(w.id) === String(window?.workspace_id));
+        // The move menu only targets the focused window's output. Focusing
+        // another output here would change which window gets moved.
+        if (!reference || !window?.id || (!name && (!source?.output || workspace.output !== source.output)))
             return false;
-        Quickshell.execDetached(["niri", "msg", "action", "move-window-to-workspace", workspaceId.toString()]);
-        return true;
+        return runAction("move-window-to-workspace", "--window-id", String(window.id), "--", reference);
     }
 
     function switchToWorkspaceByIndex(index) {
-        if (!niriAvailable)
-            return false;
-        var workspace = WorkspaceModel.getWorkspaceByIndex(index);
-        if (!workspace)
-            return false;
-        return switchToWorkspace(workspace.id);
+        return switchToWorkspace(WorkspaceModel.getWorkspaceByIndex(index));
     }
 
     function switchToWorkspaceByNumber(number, output) {
-        if (!niriAvailable)
-            return false;
-        var targetOutput = output || WorkspaceModel.focusedMonitorName;
-        if (!targetOutput) {
+        const targetOutput = output || WorkspaceModel.focusedMonitorName;
+        const workspace = targetOutput && WorkspaceModel.getWorkspacesForOutput(targetOutput).find(w => w.idx === Number(number));
+        if (!targetOutput)
             console.warn("NiriService: No output specified for workspace switching");
-            return false;
-        }
-        var outputWorkspaces = WorkspaceModel.getWorkspacesForOutput(targetOutput).slice().sort((a, b) => a.idx - b.idx);
-        if (number >= 1 && number <= outputWorkspaces.length) {
-            var workspace = outputWorkspaces[number - 1];
-            return switchToWorkspace(workspace.id);
-        }
-        console.warn("NiriService: No workspace", number, "found on output", targetOutput);
-        return false;
+        else if (!workspace)
+            console.warn("NiriService: No workspace", number, "found on output", targetOutput);
+        return switchToWorkspace(workspace);
     }
 
-    function getWorkspaceByIndex(index) {
-        return WorkspaceModel.getWorkspaceByIndex(index);
-    }
-
-    function getWorkspaceCount() {
-        return WorkspaceModel.workspaceCount;
-    }
+    function getWorkspaceByIndex(index) { return WorkspaceModel.getWorkspaceByIndex(index); }
+    function getWorkspaceCount() { return WorkspaceModel.workspaceCount; }
 
     function getOccupiedWorkspaceCount() {
         let count = 0;
@@ -515,47 +519,43 @@ Singleton {
         return count;
     }
 
-    // Picker helpers
-    function getCurrentOutputWorkspaceNumbers() {
-        return WorkspaceModel.currentOutputWorkspaces.map(w => w.idx + 1);
-    }
+    function getCurrentOutputWorkspaceNumbers() { return WorkspaceModel.currentOutputWorkspaces.map(w => w.idx); }
+    function getCurrentWorkspaceNumber() { return WorkspaceModel.focusedWorkspace?.idx ?? 0; }
 
-    function getCurrentWorkspaceNumber() {
-        return (WorkspaceModel.focusedWorkspace?.idx ?? 0) + 1;
-    }
-
-    function getWindowsInScreen(screenX, screenY, screenWidth, screenHeight, windowBorder, padding) {
-        const focusedWindow = ActiveWindowModel.window;
-        if (!focusedWindow?.layout?.pos_in_scrolling_layout)
+    function getWindowsInScreen(screenX, screenY, screenWidth, screenHeight, windowBorder, padding, outputName) {
+        // Older callers supply the screen origin rather than its connector.
+        const output = outputName || Quickshell.screens.find(s => s.x === screenX && s.y === screenY)?.name;
+        const workspace = output && WorkspaceModel.getWorkspacesForOutput(output).find(w => w.is_active);
+        if (!workspace)
             return [];
-        const focusedCol = focusedWindow.layout.pos_in_scrolling_layout[0];
-        const focusedRow = focusedWindow.layout.pos_in_scrolling_layout[1];
-        return getActiveWorkspaceWindows().map(window => {
-            if (!window.layout?.pos_in_scrolling_layout || !window.layout?.window_size)
+        const focusedWindow = String(workspace.id) === WorkspaceModel.focusedWorkspaceId ? ActiveWindowModel.window : null;
+        const anchor = String(focusedWindow?.workspace_id) === String(workspace.id) ? focusedWindow.layout : null;
+        // The UI collection can suppress position-only changes; snap from the live store.
+        void WindowStore.collectionVersion;
+        return WindowStore.getWindowsForWorkspace(workspace.id).map(stored => {
+            const window = WindowCollectionModel.windowFromStore(stored);
+            const layout = window.layout;
+            if (!layout?.window_size || layout.window_size[0] <= 0 || layout.window_size[1] <= 0)
                 return null;
-            const colOffset = window.layout.pos_in_scrolling_layout[0] - focusedCol;
-            const rowOffset = window.layout.pos_in_scrolling_layout[1] - focusedRow;
-            const focusedWidth = focusedWindow.layout.window_size[0];
-            let focusedScreenX;
-            if (focusedWidth < screenWidth - windowBorder) {
-                focusedScreenX = scrollDirection === "left" ? 5 : screenWidth - focusedWidth;
-            } else {
-                focusedScreenX = 0;
-            }
-            const winX = focusedScreenX + (colOffset * window.layout.window_size[0]) - windowBorder;
-            const winY = rowOffset * window.layout.window_size[1] + windowBorder;
-            const winW = window.layout.window_size[0] - padding * 2;
-            const winH = window.layout.window_size[1] - padding * 2;
-            if (winX < screenWidth + windowBorder && winY < screenHeight && winX + winW > 0 && winY + winH > 0) {
-                return {
-                    window: window,
-                    screenX: winX,
-                    screenY: winY,
-                    screenW: winW,
-                    screenH: winH
-                };
-            }
-            return null;
+            let winX, winY;
+            if (stored.tilePosX !== -1 || stored.tilePosY !== -1) {
+                [winX, winY] = [stored.tilePosX, stored.tilePosY];
+            } else if (anchor?.pos_in_scrolling_layout && anchor.window_size && layout.pos_in_scrolling_layout) {
+                // Older Niri releases do not report positions in the view.
+                // Only approximate from the focused window on its own output.
+                const colOffset = layout.pos_in_scrolling_layout[0] - anchor.pos_in_scrolling_layout[0];
+                const rowOffset = layout.pos_in_scrolling_layout[1] - anchor.pos_in_scrolling_layout[1];
+                const focusedWidth = anchor.window_size[0];
+                const focusedScreenX = focusedWidth < screenWidth - windowBorder
+                    ? (scrollDirection === "left" ? 5 : screenWidth - focusedWidth) : 0;
+                winX = focusedScreenX + colOffset * layout.window_size[0] - windowBorder;
+                winY = rowOffset * layout.window_size[1] + windowBorder;
+            } else
+                return null;
+            const winW = layout.window_size[0] - padding * 2;
+            const winH = layout.window_size[1] - padding * 2;
+            return winX < screenWidth + windowBorder && winY < screenHeight && winX + winW > 0 && winY + winH > 0
+                ? { window: window, screenX: winX, screenY: winY, screenW: winW, screenH: winH } : null;
         }).filter(item => item !== null);
     }
 }

@@ -4,6 +4,7 @@ import QtQuick
 import qs.services
 import qs.components.effects
 import "../../modules/osd" as Osd
+import "../../modules/utilities/glassInk.mjs" as GlassInk
 import "../../utils/scripts/effectsDraft.mjs" as EffectsDraft
 
 // Reusable headless visual stage for Sitka Living Glass, OSD instruments,
@@ -15,7 +16,7 @@ Item {
     width: 1280
     height: 720
 
-    property string scene: "shelf" // "shelf" | "osd-instrument" | "launcher-glass" | "dashboard-glass" | "vfd-instruments"
+    property string scene: "shelf"
     property string preset: "jadeTint"
     property bool isDarkTheme: true
     property var values: ({})
@@ -24,7 +25,9 @@ Item {
     property string backdropLabel: "Conifer Forest"
     property string titleLabel: ""
     property bool showOverlay: true
+    property bool showBadge: true
     property var feedItem: null
+    readonly property alias effectsPane: effectsPaneLoader.item
 
     property url shelfShaderUrl: "qrc:/sitka/shaders/living-glass-shelf.frag.qsb"
     property url plateShaderUrl: "qrc:/sitka/shaders/living-glass-plate.frag.qsb"
@@ -51,13 +54,21 @@ Item {
             return launcherPlate.rendering && shelf.rendering;
         if (scene === "dashboard-glass")
             return dashboardPlate.rendering && shelf.rendering;
+        if (scene === "notifications-glass" || scene === "vfd-presets") {
+            const specimens = scene === "notifications-glass" ? notificationCards : vfdWells;
+            for (let i = 0; i < specimens.count; ++i) {
+                if (!specimens.itemAt(i)?.rendering)
+                    return false;
+            }
+        }
+        if (scene === "effects-pane")
+            return effectsPaneLoader.status === Loader.Ready;
         return true;
     }
 
     function syncTheme(): void {
         Colours.jade = root.isDarkTheme;
         Colours.light = !root.isDarkTheme;
-        Effects.vfdShaderUrl = root.vfdShaderUrl;
         Effects.vfdPreset = root.scene === "vfd-instruments"
             ? (root.vfdPreset !== "off" ? root.vfdPreset : "noritakeCyan")
             : root.vfdPreset;
@@ -66,7 +77,6 @@ Item {
     onIsDarkThemeChanged: syncTheme()
     onSceneChanged: syncTheme()
     onVfdPresetChanged: syncTheme()
-    onVfdShaderUrlChanged: syncTheme()
     Component.onCompleted: syncTheme()
 
     Rectangle {
@@ -97,9 +107,199 @@ Item {
     WallpaperTextureHub {
         id: sharedHub
         viewSize: Qt.size(root.width, root.height)
-        active: root.scene === "launcher-glass" || root.scene === "dashboard-glass"
+        active: root.scene === "launcher-glass" || root.scene === "dashboard-glass" || root.scene === "notifications-glass"
         wallpaperSource: root.backdropUrl
         feedItem: root.feedItem
+    }
+
+    // Match floating notification plates and the shipped critical tint/rim.
+    Grid {
+        id: notificationGrid
+        visible: root.scene === "notifications-glass"
+        anchors.centerIn: parent
+        anchors.verticalCenterOffset: Math.min(80, root.height * 0.1)
+        columns: 2
+        spacing: 24
+        Repeater {
+            id: notificationCards
+            model: [
+                { dark: true, critical: false }, { dark: false, critical: false },
+                { dark: true, critical: true }, { dark: false, critical: true }
+            ]
+            Item {
+                id: notificationCard
+                required property var modelData
+                required property int index
+                readonly property alias rendering: notificationPlate.rendering
+                readonly property var palette: modelData.dark ? jadePalette : vellumPalette
+                readonly property var ink: GlassInk.exposedInk(rendering, !modelData.dark)
+                readonly property color primaryInk: ink?.primary ?? palette.m3onSurface
+                // The dark critical tint puts Jade's secondary ink below AA.
+                // Use primary ink for the small print in this specimen only.
+                readonly property color captionInk: modelData.dark && modelData.critical
+                    ? primaryInk : (ink?.secondary ?? palette.m3onSurfaceVariant)
+                objectName: "notificationCard" + index
+                width: Math.min(410, (root.width - 72) / 2)
+                height: 126
+
+                LivingGlassPlate {
+                    id: notificationPlate
+                    anchors.fill: parent
+                    active: notificationCard.visible
+                    textureHub: sharedHub
+                    viewSize: Qt.size(root.width, root.height)
+                    surfaceOrigin: Qt.point(notificationGrid.x + notificationCard.x, notificationGrid.y + notificationCard.y)
+                    dockEdge: "none"
+                    cornerRadius: 12
+                    preset: "jadeTint"
+                    isDarkTheme: notificationCard.modelData.dark
+                    shaderUrl: root.plateShaderUrl
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: notificationCard.rendering && notificationCard.modelData.critical
+                    radius: notificationPlate.cornerRadius
+                    color: Qt.alpha(notificationCard.palette.m3error, notificationCard.modelData.dark ? 0.18 : 0.14)
+                    border.width: 2
+                    border.color: notificationCard.palette.m3error
+                }
+
+                Column {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.margins: 24
+                    spacing: 6
+                    Text {
+                        text: (notificationCard.modelData.dark ? "OSAKA JADE" : "ROSE VELLUM")
+                            + (notificationCard.modelData.critical ? "  /  CRITICAL" : "  /  NORMAL")
+                        font.family: Config.appearance.font.family.mono
+                        font.pixelSize: 12
+                        color: notificationCard.captionInk
+                        objectName: "variantInk"
+                    }
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: notificationCard.modelData.critical ? "Battery critically low" : "Backup complete"
+                        font.family: Config.appearance.font.family.sans
+                        font.pixelSize: 22
+                        font.weight: Font.DemiBold
+                        color: notificationCard.primaryInk
+                        objectName: "primaryInk"
+                    }
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: notificationCard.modelData.critical ? "Connect to power to keep working." : "Your files are up to date."
+                        font.family: Config.appearance.font.family.sans
+                        font.pixelSize: 15
+                        color: notificationCard.captionInk
+                        objectName: "variantInk"
+                    }
+                }
+            }
+        }
+    }
+
+    OsakaJadePalette { id: jadePalette }
+    RoseVellumPalette { id: vellumPalette }
+
+    Row {
+        visible: root.scene === "vfd-presets"
+        anchors.centerIn: parent
+        spacing: 20
+
+        Repeater {
+            id: vfdWells
+            model: EffectsDraft.EFFECT_CATALOG.vfd.presets.filter(id => EffectsDraft.VFD_PRESETS[id].enabled)
+            VfdWell {
+                id: comparisonWell
+                required property string modelData
+                required property int index
+                objectName: "vfdComparison" + index
+                width: Math.min(356, (root.width - 80) / 3)
+                height: 214
+                active: visible
+                preset: modelData
+                values: ({})
+                activity: 0.62
+                radius: 12
+                shaderUrl: root.vfdShaderUrl
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 10
+                    Text {
+                        objectName: "variantInk"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: EffectsDraft.VFD_PRESETS[comparisonWell.preset].label
+                        font.family: Config.appearance.font.family.mono
+                        font.pixelSize: 18
+                        color: comparisonWell.accentColor
+                    }
+                    Text {
+                        objectName: "primaryInk"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "09:41"
+                        font.family: Config.appearance.font.family.mono
+                        font.pixelSize: 52
+                        font.weight: Font.DemiBold
+                        color: comparisonWell.phosphorColor
+                    }
+                    Text {
+                        objectName: "primaryInk"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "CPU 37%   VOL 62%"
+                        font.family: Config.appearance.font.family.mono
+                        font.pixelSize: 15
+                        color: comparisonWell.phosphorColor
+                    }
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 4
+                        Repeater {
+                            model: 10
+                            Rectangle {
+                                required property int index
+                                width: 18
+                                height: 5
+                                radius: 1
+                                color: index === 5 ? comparisonWell.accentColor
+                                    : index < 5 ? comparisonWell.phosphorColor : comparisonWell.ghostColor
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        visible: root.scene === "effects-pane"
+        width: Math.min(720, root.width - 48)
+        height: root.height - 90
+        anchors.centerIn: parent
+        radius: 12
+        color: Colours.palette.m3surface
+        border.color: Colours.palette.m3outlineVariant
+
+        Item {
+            anchors.fill: parent
+            anchors.margins: 4
+
+            Loader {
+                id: effectsPaneLoader
+                width: parent.width / scale
+                height: parent.height / scale
+                // Fit both sections of the scrollable pane into one overview.
+                scale: 0.72
+                transformOrigin: Item.TopLeft
+                active: parent.visible
+                source: "../../modules/controlcenter/EffectsPane.qml"
+            }
+        }
     }
 
     // Scene 1: Living Glass top bar + attached drawer (also provides top bar in plate scenes)
@@ -429,7 +629,7 @@ Item {
 
     // Corner badge for standalone gallery PNG identification
     Rectangle {
-        visible: root.showOverlay
+        visible: root.showOverlay && root.showBadge
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 18

@@ -240,6 +240,8 @@ restores the previous finish. To keep a choice across restarts, set
 
 ### Living Glass and VFD instruments (experimental)
 
+![Sitka Control Center Effects pane previewing Jade Tint Living Glass and Noritake Cyan VFD over misty conifers](docs/images/living-glass-effects.webp)
+
 In **Control Center → Effects**, try **Jade Tint** or **Deeper Jade** on the
 top bar and attached Quick Settings drawer. Compare **Desktop** and **Bright**
 before adjusting opacity, frost, refraction, and edge light under **Advanced**.
@@ -254,6 +256,8 @@ of the volume and brightness controls.
 on-screen controls a vacuum fluorescent display finish. Preview **Noritake
 Cyan**, **Jade Phosphor** or **Amber Avionics**, then adjust phosphor glow,
 anode mesh and unlit segments. VFD works with or without Living Glass.
+
+![Side-by-side comparison of Noritake Cyan, Jade Phosphor, and Amber Avionics VFD instrument wells over misty conifers](docs/images/vfd-presets.webp)
 
 **Apply** saves your choices in `$XDG_STATE_HOME/sitka/effects.json` (normally
 `~/.local/state/sitka/effects.json`), leaving `shell.json` untouched. **Cancel**

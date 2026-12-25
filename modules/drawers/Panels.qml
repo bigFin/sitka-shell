@@ -174,7 +174,7 @@ Item {
         objectName: "quickSettingsDrawer"
 
         visibilities: root.visibilities
-        outputName: root.screen.name
+        outputName: root.screen?.name ?? ""
         glassSurface: root.utilitiesTop && root.glassSurface
 
         x: root.utilitiesTop ? Math.max(0, Math.min(root.width - width, root.settingsAnchor - root.x - width)) : root.width - width

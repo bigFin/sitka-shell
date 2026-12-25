@@ -21,7 +21,7 @@ StyledRect {
 
     required property ShellScreen screen
     required property PersistentProperties visibilities
-    readonly property var workspaces: WorkspaceModel.getWorkspacesForOutput(screen.name)
+    readonly property var workspaces: screen ? WorkspaceModel.getWorkspacesForOutput(screen.name) : []
     readonly property var trayItems: Config.bar.showTrayOverflow ? SystemTray.items.values : []
     readonly property var hiddenTrayItems: trayItems.slice(keys.inlineCount)
     property bool overflowOnly: false

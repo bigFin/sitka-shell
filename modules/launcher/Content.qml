@@ -124,6 +124,17 @@ Item {
             Keys.onEscapePressed: root.visibilities.launcher = false
 
             Keys.onPressed: event => {
+                if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right)
+                    && (event.modifiers === Qt.NoModifier || event.modifiers === Qt.KeypadModifier)
+                    && !inputMethodComposing && list.showWallpapers && list.currentList?.filterQuery === "") {
+                    if (event.key === Qt.Key_Left)
+                        list.currentList.decrementCurrentIndex();
+                    else
+                        list.currentList.incrementCurrentIndex();
+                    event.accepted = true;
+                    return;
+                }
+
                 if (!Config.launcher.vimKeybinds)
                     return;
 
@@ -151,6 +162,9 @@ Item {
                     if (root.visibilities.launcher)
                         search.focus = true;
                     else {
+                        // The carousel loader can outlive the drawer's close event.
+                        if (list.showWallpapers)
+                            list.currentList?.stopPreview();
                         search.text = "";
                         const current = list.currentList;
                         if (current)

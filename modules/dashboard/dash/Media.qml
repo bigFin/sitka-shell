@@ -12,6 +12,7 @@ Item {
     id: root
 
     property bool active: true
+    readonly property bool hasPlayer: !!Players.active
 
     property real playerProgress: {
         const active = Players.active;
@@ -114,6 +115,8 @@ Item {
         }
     }
 
+    // Keep the three anchored text slots in place even when hidden, so the
+    // transport controls and spruce stay put as a player comes and goes.
     StyledText {
         id: title
 
@@ -121,9 +124,10 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: Config.appearance.spacing.normal
 
+        visible: root.hasPlayer
         animate: true
         horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackTitle ?? qsTr("No media")) || qsTr("Unknown title")
+        text: Players.active?.trackTitle || qsTr("Unknown title")
         color: Colours.palette.m3primary
         font.pointSize: Config.appearance.font.size.normal
 
@@ -138,9 +142,10 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: Config.appearance.spacing.small
 
+        visible: root.hasPlayer
         animate: true
         horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackAlbum ?? qsTr("No media")) || qsTr("Unknown album")
+        text: Players.active?.trackAlbum || qsTr("Unknown album")
         color: Colours.palette.m3outline
         font.pointSize: Config.appearance.font.size.small
 
@@ -155,12 +160,25 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: Config.appearance.spacing.small
 
+        visible: root.hasPlayer
         animate: true
         horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackArtist ?? qsTr("No media")) || qsTr("Unknown artist")
+        text: Players.active?.trackArtist || qsTr("Unknown artist")
         color: Colours.palette.m3secondary
 
         width: parent.implicitWidth - Config.appearance.padding.large * 2
+        elide: Text.ElideRight
+    }
+
+    StyledText {
+        anchors.centerIn: album
+
+        visible: !root.hasPlayer
+        text: qsTr("No media")
+        color: Colours.palette.m3outline
+        font.pointSize: Config.appearance.font.size.small
+        horizontalAlignment: Text.AlignHCenter
+        width: album.width
         elide: Text.ElideRight
     }
 

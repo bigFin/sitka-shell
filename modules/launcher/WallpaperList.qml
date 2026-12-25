@@ -15,6 +15,7 @@ PathView {
     required property var panels
     required property var wrapper
 
+    readonly property string filterQuery: search.text.split(" ").slice(1).join(" ")
     readonly property int itemWidth: Config.launcher.sizes.wallpaperWidth * 0.8 + Config.appearance.padding.larger * 2
 
     readonly property int numItems: {
@@ -44,17 +45,19 @@ PathView {
     model: ScriptModel {
         id: scriptModel
 
-        readonly property string search: root.search.text.split(" ").slice(1).join(" ")
-
-        values: Wallpapers.query(search)
-        onValuesChanged: root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent)
+        values: Wallpapers.query(root.filterQuery)
+        onValuesChanged: root.currentIndex = root.filterQuery ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent)
     }
 
     Component.onCompleted: currentIndex = Wallpapers.list.findIndex(w => w.path === Wallpapers.actualCurrent)
-    Component.onDestruction: Wallpapers.stopPreview()
+    Component.onDestruction: stopPreview()
+
+    function stopPreview(): void {
+        Wallpapers.stopPreview();
+    }
 
     onCurrentItemChanged: {
-        if (currentItem)
+        if (visibilities.launcher && currentItem)
             Wallpapers.preview(currentItem.modelData.path);
     }
 

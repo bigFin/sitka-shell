@@ -13,9 +13,13 @@ ColumnLayout {
     id: root
 
     required property var lock
+    required property OnScreenKeyboard onScreenKeyboard
+    required property bool keyboardVisible
     readonly property list<string> timeComponents: Time.format(Config.services.useTwelveHourClock ? "hh:mm:A" : "hh:mm").split(":")
     readonly property real centerScale: Math.min(1, (lock.screen?.height ?? 1440) / 1440)
     readonly property int centerWidth: Config.lock.sizes.centerWidth * centerScale
+
+    signal keyboardToggleRequested
 
     function ensureInputFocus(): void {
         inputContainer.forceActiveFocus();
@@ -25,7 +29,7 @@ ColumnLayout {
     Layout.fillWidth: false
     Layout.fillHeight: true
 
-    spacing: Config.appearance.spacing.large * 2
+    spacing: keyboardVisible ? Config.appearance.spacing.normal : Config.appearance.spacing.large * 2
 
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
@@ -78,7 +82,7 @@ ColumnLayout {
 
     StyledText {
         Layout.alignment: Qt.AlignHCenter
-        Layout.topMargin: -Config.appearance.padding.large * 2
+        Layout.topMargin: root.keyboardVisible ? 0 : -Config.appearance.padding.large * 2
 
         text: Time.format("dddd, d MMMM yyyy")
         color: Colours.palette.m3tertiary
@@ -88,6 +92,8 @@ ColumnLayout {
     }
 
     StyledClippingRect {
+        objectName: "lockProfilePicture"
+        visible: !root.keyboardVisible
         Layout.topMargin: Config.appearance.spacing.large * 2
         Layout.alignment: Qt.AlignHCenter
 
@@ -115,6 +121,7 @@ ColumnLayout {
 
     StyledRect {
         id: inputContainer
+        objectName: "lockPasswordInput"
         Layout.alignment: Qt.AlignHCenter
 
         implicitWidth: root.centerWidth * 0.8
@@ -132,6 +139,19 @@ ColumnLayout {
         Keys.onPressed: event => {
             if (root.lock.unlocking)
                 return;
+
+            if (root.keyboardVisible && root.onScreenKeyboard.handleNavigationKey(event)) {
+                event.accepted = true;
+                return;
+            }
+
+            // A remote without a pointer needs a way to open the keyboard too.
+            if (!root.keyboardVisible && Config.lock.enableOnScreenKeyboard && event.key === Qt.Key_Down && event.modifiers === Qt.NoModifier && !event.isAutoRepeat) {
+                root.keyboardToggleRequested();
+                root.onScreenKeyboard.hasSelection = true;
+                event.accepted = true;
+                return;
+            }
 
             if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return)
                 inputField.placeholder.animate = false;
@@ -192,6 +212,44 @@ ColumnLayout {
             }
 
             StyledRect {
+                id: keyboardToggle
+                objectName: "lockKeyboardToggle"
+                visible: Config.lock.enableOnScreenKeyboard
+                implicitWidth: implicitHeight
+                implicitHeight: keyboardIcon.implicitHeight + Config.appearance.padding.small * 2
+
+                color: root.keyboardVisible ? Colours.palette.m3primary : Colours.tPalette.m3surfaceContainerHigh
+                radius: width / 2
+                enableFillets: false
+
+                Accessible.role: Accessible.Button
+                Accessible.name: root.keyboardVisible ? qsTr("Hide keyboard") : qsTr("Show keyboard")
+                Accessible.description: root.keyboardVisible ? "" : qsTr("You can also press the Down arrow to show the keyboard.")
+                Accessible.onPressAction: keyboardToggle.toggle()
+
+                function toggle(): void {
+                    root.keyboardToggleRequested();
+                    root.ensureInputFocus();
+                }
+
+                StateLayer {
+                    color: keyboardIcon.color
+
+                    function onClicked(): void {
+                        keyboardToggle.toggle();
+                    }
+                }
+
+                MaterialIcon {
+                    id: keyboardIcon
+
+                    anchors.centerIn: parent
+                    text: root.keyboardVisible ? "keyboard_hide" : "keyboard"
+                    color: root.keyboardVisible ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                }
+            }
+
+            StyledRect {
                 implicitWidth: implicitHeight
                 implicitHeight: enterIcon.implicitHeight + Config.appearance.padding.small * 2
 
@@ -202,7 +260,7 @@ ColumnLayout {
                     color: root.lock.pam.buffer ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
 
                     function onClicked(): void {
-                        root.lock.pam.passwd.start();
+                        root.lock.pam.submit();
                     }
                 }
 
@@ -219,8 +277,9 @@ ColumnLayout {
     }
 
     Item {
+        objectName: "lockPasswordMessage"
         Layout.fillWidth: true
-        Layout.topMargin: -Config.appearance.spacing.large
+        Layout.topMargin: root.keyboardVisible ? 0 : -Config.appearance.spacing.large
 
         implicitHeight: Math.max(message.implicitHeight, stateMessage.implicitHeight)
 

@@ -14,6 +14,7 @@ WlSessionLockSurface {
     required property Pam pam
 
     readonly property alias unlocking: unlockAnim.running
+    readonly property bool secure: lock.secure
 
     color: "transparent"
 

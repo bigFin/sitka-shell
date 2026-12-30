@@ -11,6 +11,10 @@
         // Set to false to hide only the line around the screen; true keeps it visible.
         "showStroke": true
     },
+    "lock": {
+        // Open the keyboard with the button beside the password field or by pressing Down.
+        "enableOnScreenKeyboard": true
+    },
     "appearance": {
         // Static ordered texture on surface fills only. Text, icons and artwork are not filtered.
         // The Sun Workstation and Sun Graphite presets opt in; other presets remain flat by default.

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import "../../config"
 import Quickshell
 import Quickshell.Io
@@ -16,24 +18,58 @@ Scope {
     property string state
     property string fprintState
     property string buffer
+    readonly property bool blocked: passwd.active || state === "max"
 
     signal flashMsg
 
-    function handleKey(event: KeyEvent): void {
-        if (passwd.active || state === "max")
-            return;
+    function isAllowedText(text: string): bool {
+        return " abcdefghijklmnopqrstuvwxyz1234567890`~!@#$%^&*()-_=+[{]}\\|;:'\",<.>/?".includes(text.toLowerCase());
+    }
 
-        if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-            passwd.start();
-        } else if (event.key === Qt.Key_Backspace) {
-            if (event.modifiers & Qt.ControlModifier) {
-                buffer = "";
-            } else {
-                buffer = buffer.slice(0, -1);
+    function appendPasswordText(text: string, physicalKey: bool): bool {
+        if (blocked)
+            return false;
+
+        let accepted = "";
+        if (physicalKey) {
+            // Preserve the original whole-event check, including its case folding.
+            if (isAllowedText(text))
+                accepted = text;
+        } else {
+            for (const ch of text) {
+                if (ch.charCodeAt(0) <= 0x7e && isAllowedText(ch))
+                    accepted += ch;
             }
-        } else if (" abcdefghijklmnopqrstuvwxyz1234567890`~!@#$%^&*()-_=+[{]}\\|;:'\",<.>/?".includes(event.text.toLowerCase())) {
-            // No illegal characters (you are insane if you use unicode in your password)
-            buffer += event.text;
+        }
+
+        if (!accepted)
+            return false;
+
+        buffer += accepted;
+        return true;
+    }
+
+    function appendText(text: string): bool {
+        return appendPasswordText(text, false);
+    }
+
+    function backspace(clearAll = false): void {
+        if (!blocked)
+            buffer = clearAll ? "" : buffer.slice(0, -1);
+    }
+
+    function submit(): void {
+        if (!blocked)
+            passwd.start();
+    }
+
+    function handleKey(event: KeyEvent): void {
+        if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
+            submit();
+        } else if (event.key === Qt.Key_Backspace) {
+            backspace(Boolean(event.modifiers & Qt.ControlModifier));
+        } else {
+            appendPasswordText(event.text, true);
         }
     }
 
